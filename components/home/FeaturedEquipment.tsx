@@ -119,7 +119,9 @@ export default function FeaturedEquipment({
 
                   <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
                     <Eye size={16} />
-                    <span>{item.views.toLocaleString("en-BD")} views</span>
+                    <span>
+                      {item.views.toLocaleString("en-BD")} views
+                    </span>
                   </div>
 
                   <div className="my-4 border-t border-border" />
@@ -136,7 +138,7 @@ export default function FeaturedEquipment({
                     </div>
 
                     <Link
-                      href={`/equipment/${item._id}`}
+                      href={`/listings/${item._id}`}
                       className="group/button inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-sm transition-all duration-300 hover:opacity-85"
                     >
                       View Details
