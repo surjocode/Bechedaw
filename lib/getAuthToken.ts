@@ -14,7 +14,7 @@ export async function getAuthToken(): Promise<string> {
         "Authentication token not found. Please login again."
       );
     }
-console.log(data);
+
     return data.token;
   } catch (error) {
     console.error(

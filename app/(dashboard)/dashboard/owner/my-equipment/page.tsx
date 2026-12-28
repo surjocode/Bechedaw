@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -22,7 +23,6 @@ import {
   X,
   RefreshCw,
   MapPin,
-  CalendarDays,
   CheckCircle,
   Clock,
   XCircle,
@@ -31,51 +31,55 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 
 import {
-  getMyEquipment,
-  updateEquipment,
-  deleteEquipment,
-  type Equipment,
-} from "@/services/equipment.service";
-
-type EquipmentStatus = "pending" | "approved" | "rejected";
-type RentalType = "daily" | "weekly" | "monthly";
+  getMyListings,
+  updateListing,
+  deleteListing,
+  type Listing,
+  type ListingCondition,
+  type ListingStatus,
+} from "@/services/listing.service";
 
 interface EditFormData {
-  name: string;
+  title: string;
   description: string;
-  category: string;
-  rentalType: RentalType;
-  pricePerDay: string;
+  categoryId: string;
+  condition: ListingCondition;
+  price: string;
   location: string;
-  image: string;
+  images: string;
 }
 
 const initialFormData: EditFormData = {
-  name: "",
+  title: "",
   description: "",
-  category: "",
-  rentalType: "daily",
-  pricePerDay: "",
+  categoryId: "",
+  condition: "used",
+  price: "",
   location: "",
-  image: "",
+  images: "",
 };
 
-const statusStyles: Record<EquipmentStatus, string> = {
+const statusStyles: Record<ListingStatus, string> = {
   pending: "bg-orange-50 text-orange-600",
   approved: "bg-green-50 text-green-600",
+  active: "bg-green-50 text-green-600",
   rejected: "bg-red-50 text-red-600",
+  sold: "bg-blue-50 text-blue-600",
 };
 
-const statusIcons = {
+const statusIcons: Record<ListingStatus, typeof Clock> = {
   pending: Clock,
   approved: CheckCircle,
+  active: CheckCircle,
   rejected: XCircle,
+  sold: Package,
 };
 
-const getRentalPriceLabel = (rentalType: RentalType) => {
-  if (rentalType === "weekly") return "Week";
-  if (rentalType === "monthly") return "Month";
-  return "Day";
+const conditionLabels: Record<ListingCondition, string> = {
+  new: "New",
+  "like-new": "Like New",
+  used: "Used",
+  refurbished: "Refurbished",
 };
 
 export default function MyEquipmentPage() {
@@ -84,45 +88,40 @@ export default function MyEquipmentPage() {
   const {
     isAuthenticated,
     loading: authLoading,
-    isOwner,
+    isSeller,
   } = useAuth();
 
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState("");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
 
-  const [editingEquipment, setEditingEquipment] =
-    useState<Equipment | null>(null);
-
-  const [formData, setFormData] =
-    useState<EditFormData>(initialFormData);
+  const [editingListing, setEditingListing] = useState<Listing | null>(null);
+  const [formData, setFormData] = useState<EditFormData>(initialFormData);
 
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Fetch owner's equipment
-  const fetchEquipment = useCallback(async () => {
+  const fetchListings = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const result = await getMyEquipment();
+      const result = await getMyListings();
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to fetch equipment.");
+        throw new Error(result.message || "Failed to fetch listings.");
       }
 
-      setEquipment(result.data);
+      setListings(result.data);
     } catch (error: unknown) {
       setError(
         error instanceof Error
           ? error.message
-          : "Failed to fetch your equipment."
+          : "Failed to fetch your listings."
       );
     } finally {
       setLoading(false);
@@ -138,123 +137,152 @@ export default function MyEquipmentPage() {
       return;
     }
 
-    if (!isOwner) {
+    if (!isSeller) {
       router.replace("/dashboard");
       return;
     }
 
-    void fetchEquipment();
-  }, [
-    authLoading,
-    isAuthenticated,
-    isOwner,
-    router,
-    fetchEquipment,
-  ]);
+    let isActive = true;
 
-  // Unique categories
-  const categories = useMemo(() => {
-    return Array.from(
-      new Set(equipment.map((item) => item.category).filter(Boolean))
-    ).sort();
-  }, [equipment]);
+    void Promise.resolve().then(() => {
+      if (isActive) {
+        void fetchListings();
+      }
+    });
 
-  // Search and filtering
-  const filteredEquipment = useMemo(() => {
+    return () => {
+      isActive = false;
+    };
+  }, [authLoading, isAuthenticated, isSeller, router, fetchListings]);
+
+  // Search and status filtering
+  const filteredListings = useMemo(() => {
     const searchValue = search.trim().toLowerCase();
 
-    return equipment.filter((item) => {
+    return listings.filter((item) => {
       const matchesSearch =
-        item.name.toLowerCase().includes(searchValue) ||
-        item.category.toLowerCase().includes(searchValue) ||
+        item.title.toLowerCase().includes(searchValue) ||
+        item.description.toLowerCase().includes(searchValue) ||
         item.location.toLowerCase().includes(searchValue) ||
-        item.brand.toLowerCase().includes(searchValue);
+        item.categoryId.toLowerCase().includes(searchValue);
 
       const matchesStatus =
         statusFilter === "all" || item.status === statusFilter;
 
-      const matchesCategory =
-        categoryFilter === "all" || item.category === categoryFilter;
-
-      return matchesSearch && matchesStatus && matchesCategory;
+      return matchesSearch && matchesStatus;
     });
-  }, [equipment, search, statusFilter, categoryFilter]);
+  }, [listings, search, statusFilter]);
 
   // Summary statistics
   const summary = useMemo(
     () => [
       {
-        title: "Total Equipment",
-        value: equipment.length,
-        color: "text-[#442719]",
+        title: "Total Listings",
+        value: listings.length,
+        color: "text-gray-900",
         icon: Package,
-        bg: "bg-[#fff0e5]",
+        bg: "bg-orange-50",
       },
       {
         title: "Approved",
-        value: equipment.filter((item) => item.status === "approved").length,
+        value: listings.filter(
+          (item) => item.status === "approved" || item.status === "active"
+        ).length,
         color: "text-green-600",
         icon: CheckCircle,
         bg: "bg-green-50",
       },
       {
         title: "Pending",
-        value: equipment.filter((item) => item.status === "pending").length,
+        value: listings.filter((item) => item.status === "pending").length,
         color: "text-orange-600",
         icon: Clock,
         bg: "bg-orange-50",
       },
       {
-        title: "Rejected",
-        value: equipment.filter((item) => item.status === "rejected").length,
-        color: "text-red-600",
-        icon: XCircle,
-        bg: "bg-red-50",
+        title: "Sold",
+        value: listings.filter((item) => item.status === "sold").length,
+        color: "text-blue-600",
+        icon: Package,
+        bg: "bg-blue-50",
       },
     ],
-    [equipment]
+    [listings]
   );
 
   // Open edit modal
-  const handleEdit = (item: Equipment) => {
+  const handleEdit = (item: Listing) => {
     setError(null);
     setSuccess("");
-    setEditingEquipment(item);
+    setEditingListing(item);
 
     setFormData({
-      name: item.name,
+      title: item.title,
       description: item.description,
-      category: item.category,
-      rentalType: item.rentalType,
-      pricePerDay: String(item.pricePerDay),
+      categoryId: item.categoryId,
+      condition: item.condition,
+      price: String(item.price),
       location: item.location,
-      image: item.image,
+      images: item.images.join("\n"),
     });
   };
 
-  // Close edit modal
   const handleCloseEdit = () => {
     if (saving) return;
 
-    setEditingEquipment(null);
+    setEditingListing(null);
     setFormData(initialFormData);
   };
 
-  // Update equipment
+  // Update listing
   const handleUpdate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!editingEquipment) return;
+    if (!editingListing) return;
 
-    const price = Number(formData.pricePerDay);
+    const price = Number(formData.price);
+
+    const images = formData.images
+      .split("\n")
+      .map((image) => image.trim())
+      .filter(Boolean);
 
     if (!Number.isFinite(price) || price <= 0) {
-      setError("Please enter a valid rental price.");
+      setError("Please enter a valid selling price.");
       return;
     }
 
-    if (!formData.name.trim() || !formData.description.trim()) {
-      setError("Equipment name and description are required.");
+    if (
+      !formData.title.trim() ||
+      !formData.description.trim() ||
+      !formData.categoryId.trim() ||
+      !formData.location.trim()
+    ) {
+      setError("Please complete all required fields.");
+      return;
+    }
+
+    if (images.length === 0 || images.length > 10) {
+      setError("Please provide between 1 and 10 image URLs.");
+      return;
+    }
+
+    if (images.some((image) => image.length > 2048)) {
+      setError("Each image URL must be 2048 characters or fewer.");
+      return;
+    }
+
+    if (
+      images.some((image) => {
+        try {
+          const url = new URL(image);
+          return url.protocol !== "http:" && url.protocol !== "https:";
+        } catch {
+          return true;
+        }
+      })
+    ) {
+      setError("Please provide valid HTTP or HTTPS image URLs.");
       return;
     }
 
@@ -263,40 +291,40 @@ export default function MyEquipmentPage() {
       setError(null);
       setSuccess("");
 
-      const result = await updateEquipment(editingEquipment._id, {
-        name: formData.name.trim(),
+      const result = await updateListing(editingListing._id, {
+        title: formData.title.trim(),
         description: formData.description.trim(),
-        category: formData.category.trim(),
-        rentalType: formData.rentalType,
-        pricePerDay: price,
+        categoryId: formData.categoryId.trim(),
+        condition: formData.condition,
+        price,
         location: formData.location.trim(),
-        image: formData.image.trim(),
+        images,
       });
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to update equipment.");
+        throw new Error(result.message || "Failed to update listing.");
       }
 
-      setEditingEquipment(null);
+      setEditingListing(null);
       setFormData(initialFormData);
-      setSuccess("Equipment updated successfully.");
+      setSuccess(
+        "Listing updated successfully. It is now pending admin approval."
+      );
 
-      await fetchEquipment();
+      await fetchListings();
     } catch (error: unknown) {
       setError(
-        error instanceof Error
-          ? error.message
-          : "Failed to update equipment."
+        error instanceof Error ? error.message : "Failed to update listing."
       );
     } finally {
       setSaving(false);
     }
   };
 
-  // Delete equipment
-  const handleDelete = async (id: string, name: string) => {
+  // Delete listing
+  const handleDelete = async (id: string, title: string) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${name}"? This action cannot be undone.`
+      `Are you sure you want to delete "${title}"? This action cannot be undone.`
     );
 
     if (!confirmed) return;
@@ -306,73 +334,62 @@ export default function MyEquipmentPage() {
       setError(null);
       setSuccess("");
 
-      const result = await deleteEquipment(id);
+      const result = await deleteListing(id);
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to delete equipment.");
+        throw new Error(result.message || "Failed to delete listing.");
       }
 
-      setEquipment((previous) =>
-        previous.filter((item) => item._id !== id)
-      );
-
-      setSuccess("Equipment deleted successfully.");
+      setListings((previous) => previous.filter((item) => item._id !== id));
+      setSuccess("Listing deleted successfully.");
     } catch (error: unknown) {
       setError(
-        error instanceof Error
-          ? error.message
-          : "Failed to delete equipment."
+        error instanceof Error ? error.message : "Failed to delete listing."
       );
     } finally {
       setDeletingId(null);
     }
   };
 
-  // Loading state
   if (authLoading || loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <div className="text-center">
-          <RefreshCw
-            className="mx-auto animate-spin text-[#ea580c]"
-            size={32}
-          />
-
-          <p className="mt-3 text-sm text-[#9b8a7e]">
-            Loading your equipment...
+          <RefreshCw className="mx-auto animate-spin text-orange-500" size={32} />
+          <p className="mt-3 text-sm text-gray-500">
+            Loading your listings...
           </p>
         </div>
       </div>
     );
   }
 
-  if (!isAuthenticated || !isOwner) {
+  if (!isAuthenticated || !isSeller) {
     return null;
   }
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      {/* Page Heading */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-[#ea580c]">
-            Owner Dashboard
+          <p className="text-sm font-semibold uppercase tracking-wider text-orange-600">
+            Seller Dashboard
           </p>
 
-          <h1 className="mt-2 text-2xl font-bold text-[#442719] sm:text-3xl">
-            My Equipment
+          <h1 className="mt-2 text-2xl font-bold text-gray-900 sm:text-3xl">
+            My Listings
           </h1>
 
-          <p className="mt-2 text-sm text-[#9b8a7e]">
-            Manage your listed equipment and rental availability.
+          <p className="mt-2 text-sm text-gray-500">
+            Manage your products and marketplace listings.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => void fetchEquipment()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm font-semibold text-[#442719] transition hover:bg-[#faf7f2]"
+            onClick={() => void fetchListings()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
           >
             <RefreshCw size={17} />
             Refresh
@@ -380,22 +397,20 @@ export default function MyEquipmentPage() {
 
           <Link
             href="/dashboard/owner/add-equipment"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ea580c] px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600"
           >
             <Plus size={19} />
-            Add Equipment
+            Add Listing
           </Link>
         </div>
       </section>
 
-      {/* Error Message */}
       {error && (
         <div
           role="alert"
           className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600"
         >
           <p>{error}</p>
-
           <button
             type="button"
             onClick={() => setError(null)}
@@ -406,14 +421,12 @@ export default function MyEquipmentPage() {
         </div>
       )}
 
-      {/* Success Message */}
       {success && (
         <div
           role="status"
           className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
         >
           <p>{success}</p>
-
           <button
             type="button"
             onClick={() => setSuccess("")}
@@ -424,7 +437,6 @@ export default function MyEquipmentPage() {
         </div>
       )}
 
-      {/* Summary Cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summary.map((item) => {
           const Icon = item.icon;
@@ -432,14 +444,11 @@ export default function MyEquipmentPage() {
           return (
             <div
               key={item.title}
-              className="rounded-2xl border border-[#eee4da] bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-[#9b8a7e]">
-                    {item.title}
-                  </p>
-
+                  <p className="text-sm text-gray-500">{item.title}</p>
                   <h2 className={`mt-2 text-3xl font-bold ${item.color}`}>
                     {item.value}
                   </h2>
@@ -454,77 +463,52 @@ export default function MyEquipmentPage() {
         })}
       </section>
 
-      {/* Equipment Management */}
-      <section className="overflow-hidden rounded-2xl border border-[#eee4da] bg-white shadow-sm">
-        {/* Search and Filters */}
-        <div className="flex flex-col gap-4 border-b border-[#eee4da] p-5 lg:flex-row lg:items-center lg:justify-between">
+      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-gray-200 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-bold text-[#442719]">
-              Equipment Listings
-            </h2>
-
-            <p className="mt-1 text-sm text-[#9b8a7e]">
-              {filteredEquipment.length} of {equipment.length} equipment
-              listings
+            <h2 className="font-bold text-gray-900">Listing Management</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              {filteredListings.length} of {listings.length} listings
             </p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {/* Search */}
-            <div className="flex items-center gap-2 rounded-xl border border-[#eee4da] px-3 py-2.5">
-              <Search size={18} className="text-[#9b8a7e]" />
-
+            <div className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5">
+              <Search size={18} className="text-gray-400" />
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search equipment..."
-                className="w-full bg-transparent text-sm outline-none sm:w-44"
+                placeholder="Search listings..."
+                className="w-full bg-transparent text-sm outline-none sm:w-48"
               />
             </div>
 
-            {/* Status Filter */}
-            <div className="flex items-center gap-2 rounded-xl border border-[#eee4da] px-3">
-              <Filter size={17} className="text-[#9b8a7e]" />
-
+            <div className="flex items-center gap-2 rounded-xl border border-gray-200 px-3">
+              <Filter size={17} className="text-gray-400" />
               <select
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
-                className="w-full bg-transparent py-2.5 text-sm text-[#6b5a50] outline-none"
+                className="w-full bg-transparent py-2.5 text-sm text-gray-600 outline-none"
               >
                 <option value="all">All Status</option>
                 <option value="pending">Pending</option>
                 <option value="approved">Approved</option>
+                <option value="active">Active</option>
                 <option value="rejected">Rejected</option>
+                <option value="sold">Sold</option>
               </select>
             </div>
-
-            {/* Category Filter */}
-            <select
-              value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value)}
-              className="rounded-xl border border-[#eee4da] bg-white px-3 py-2.5 text-sm text-[#6b5a50] outline-none"
-            >
-              <option value="all">All Categories</option>
-
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
-        {/* Equipment Table */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[850px] text-left">
-            <thead className="bg-[#faf7f2] text-xs uppercase tracking-wider text-[#9b8a7e]">
+            <thead className="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="px-5 py-4">Equipment</th>
-                <th className="px-5 py-4">Category</th>
-                <th className="px-5 py-4">Rental Price</th>
-                <th className="px-5 py-4">Quantity</th>
+                <th className="px-5 py-4">Listing</th>
+                <th className="px-5 py-4">Condition</th>
+                <th className="px-5 py-4">Price</th>
                 <th className="px-5 py-4">Location</th>
                 <th className="px-5 py-4">Status</th>
                 <th className="px-5 py-4 text-right">Actions</th>
@@ -532,25 +516,25 @@ export default function MyEquipmentPage() {
             </thead>
 
             <tbody>
-              {filteredEquipment.length > 0 ? (
-                filteredEquipment.map((item) => {
-                  const status = item.status as EquipmentStatus;
-                  const StatusIcon =
-                    statusIcons[status] || Clock;
+              {filteredListings.length > 0 ? (
+                filteredListings.map((item) => {
+                  const StatusIcon = statusIcons[item.status];
 
                   return (
                     <tr
                       key={item._id}
-                      className="border-t border-[#eee4da] transition hover:bg-[#faf7f2]"
+                      className="border-t border-gray-100 transition hover:bg-gray-50"
                     >
-                      {/* Equipment */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#fff0e5] text-[#ea580c]">
-                            {item.image ? (
-                              <img
-                                src={item.image}
-                                alt={item.name}
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-orange-50 text-orange-500">
+                            {item.images[0] ? (
+                              <Image
+                                src={item.images[0]}
+                                alt={item.title}
+                                width={48}
+                                height={48}
+                                unoptimized
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -558,67 +542,49 @@ export default function MyEquipmentPage() {
                             )}
                           </div>
 
-                          <div>
-                            <p className="font-semibold text-[#442719]">
-                              {item.name}
+                          <div className="max-w-xs">
+                            <p className="font-semibold text-gray-900">
+                              {item.title}
                             </p>
-
-                            <p className="mt-1 text-xs text-[#9b8a7e]">
-                              {item.brand} {item.model}
+                            <p className="mt-1 truncate text-xs text-gray-500">
+                              {item.description}
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      {/* Category */}
-                      <td className="px-5 py-4 text-sm text-[#6b5a50]">
-                        {item.category}
+                      <td className="px-5 py-4 text-sm text-gray-600">
+                        {conditionLabels[item.condition]}
                       </td>
 
-                      {/* Rental Price */}
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-[#442719]">
-                          ৳{item.pricePerDay.toLocaleString("en-BD")}
-                        </p>
-
-                        <p className="mt-1 text-xs text-[#9b8a7e]">
-                          Per {getRentalPriceLabel(item.rentalType)}
+                        <p className="font-semibold text-gray-900">
+                          ৳{item.price.toLocaleString("en-BD")}
                         </p>
                       </td>
 
-                      {/* Quantity */}
-                      <td className="px-5 py-4 text-sm text-[#6b5a50]">
-                        {item.availableQuantity}
-                      </td>
-
-                      {/* Location */}
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-1.5 text-sm text-[#6b5a50]">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600">
                           <MapPin size={15} />
                           {item.location}
                         </div>
                       </td>
 
-                      {/* Status */}
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${
-                            statusStyles[status] ||
-                            "bg-gray-100 text-gray-600"
-                          }`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusStyles[item.status]}`}
                         >
                           <StatusIcon size={14} />
                           {item.status}
                         </span>
                       </td>
 
-                      {/* Actions */}
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-end gap-2">
                           <Link
-                            href={`/equipment/${item._id}`}
-                            aria-label="View equipment"
-                            title="View equipment"
+                            href={`/listings/${item._id}`}
+                            aria-label="View listing"
+                            title="View listing"
                             className="rounded-lg p-2 text-blue-600 transition hover:bg-blue-50"
                           >
                             <Eye size={17} />
@@ -627,8 +593,8 @@ export default function MyEquipmentPage() {
                           <button
                             type="button"
                             onClick={() => handleEdit(item)}
-                            aria-label="Edit equipment"
-                            title="Edit equipment"
+                            aria-label="Edit listing"
+                            title="Edit listing"
                             className="rounded-lg p-2 text-green-600 transition hover:bg-green-50"
                           >
                             <Pencil size={17} />
@@ -636,17 +602,14 @@ export default function MyEquipmentPage() {
 
                           <button
                             type="button"
-                            onClick={() => handleDelete(item._id, item.name)}
+                            onClick={() => handleDelete(item._id, item.title)}
                             disabled={deletingId === item._id}
-                            aria-label="Delete equipment"
-                            title="Delete equipment"
+                            aria-label="Delete listing"
+                            title="Delete listing"
                             className="rounded-lg p-2 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {deletingId === item._id ? (
-                              <RefreshCw
-                                size={17}
-                                className="animate-spin"
-                              />
+                              <RefreshCw size={17} className="animate-spin" />
                             ) : (
                               <Trash2 size={17} />
                             )}
@@ -658,35 +621,28 @@ export default function MyEquipmentPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="px-5 py-16 text-center">
-                    <Package
-                      size={40}
-                      className="mx-auto text-[#c5b8ad]"
-                    />
+                  <td colSpan={6} className="px-5 py-16 text-center">
+                    <Package size={40} className="mx-auto text-gray-300" />
 
-                    <h3 className="mt-4 font-bold text-[#442719]">
-                      No Equipment Found
+                    <h3 className="mt-4 font-bold text-gray-900">
+                      No Listings Found
                     </h3>
 
-                    <p className="mt-2 text-sm text-[#9b8a7e]">
-                      {search ||
-                      statusFilter !== "all" ||
-                      categoryFilter !== "all"
+                    <p className="mt-2 text-sm text-gray-500">
+                      {search || statusFilter !== "all"
                         ? "Try changing your search or filters."
-                        : "Add equipment to see your listings here."}
+                        : "Add a listing to see your products here."}
                     </p>
 
-                    {!search &&
-                      statusFilter === "all" &&
-                      categoryFilter === "all" && (
-                        <Link
-                          href="/dashboard/owner/add-equipment"
-                          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#ea580c] px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700"
-                        >
-                          Add Equipment
-                          <ArrowUpRight size={17} />
-                        </Link>
-                      )}
+                    {!search && statusFilter === "all" && (
+                      <Link
+                        href="/dashboard/owner/add-equipment"
+                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600"
+                      >
+                        Add Listing
+                        <ArrowUpRight size={17} />
+                      </Link>
+                    )}
                   </td>
                 </tr>
               )}
@@ -695,19 +651,16 @@ export default function MyEquipmentPage() {
         </div>
       </section>
 
-      {/* Edit Equipment Modal */}
-      {editingEquipment && (
+      {editingListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
           <div className="my-auto w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
-            {/* Modal Header */}
             <div className="mb-6 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-[#442719]">
-                  Edit Equipment
+                <h2 className="text-xl font-bold text-gray-900">
+                  Edit Listing
                 </h2>
-
-                <p className="mt-1 text-sm text-[#9b8a7e]">
-                  Update your equipment information.
+                <p className="mt-1 text-sm text-gray-500">
+                  Update your product information.
                 </p>
               </div>
 
@@ -716,108 +669,99 @@ export default function MyEquipmentPage() {
                 onClick={handleCloseEdit}
                 disabled={saving}
                 aria-label="Close edit form"
-                className="rounded-lg p-2 text-[#9b8a7e] transition hover:bg-[#faf7f2] disabled:opacity-50"
+                className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 disabled:opacity-50"
               >
                 <X size={21} />
               </button>
             </div>
 
             <form onSubmit={handleUpdate} className="space-y-4">
-              {/* Equipment Name */}
               <div>
-                <label className="mb-2 block text-sm font-medium text-[#442719]">
-                  Equipment Name *
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Listing Title *
                 </label>
-
                 <input
                   required
                   minLength={2}
-                  value={formData.name}
+                  value={formData.title}
                   onChange={(event) =>
                     setFormData((previous) => ({
                       ...previous,
-                      name: event.target.value,
+                      title: event.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
                 />
               </div>
 
-              {/* Category and Rental Type */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-[#442719]">
-                    Category *
-                  </label>
-
-                  <input
-                    required
-                    value={formData.category}
-                    onChange={(event) =>
-                      setFormData((previous) => ({
-                        ...previous,
-                        category: event.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-[#442719]">
-                    Rental Type *
-                  </label>
-
-                  <select
-                    required
-                    value={formData.rentalType}
-                    onChange={(event) =>
-                      setFormData((previous) => ({
-                        ...previous,
-                        rentalType: event.target.value as RentalType,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
-                  >
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Rental Price */}
               <div>
-                <label className="mb-2 block text-sm font-medium text-[#442719]">
-                  Rental Price Per {getRentalPriceLabel(formData.rentalType)} (৳) *
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Category ID *
                 </label>
-
                 <input
                   required
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  value={formData.pricePerDay}
+                  value={formData.categoryId}
                   onChange={(event) =>
                     setFormData((previous) => ({
                       ...previous,
-                      pricePerDay: event.target.value,
+                      categoryId: event.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
                 />
-
-                <p className="mt-1 text-xs text-[#9b8a7e]">
-                  Enter the price for each {formData.rentalType} rental period.
+                <p className="mt-1 text-xs text-gray-500">
+                  Keep the existing category ID unless you intend to change the category.
                 </p>
               </div>
 
-              {/* Location */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Condition *
+                  </label>
+                  <select
+                    required
+                    value={formData.condition}
+                    onChange={(event) =>
+                      setFormData((previous) => ({
+                        ...previous,
+                        condition: event.target.value as ListingCondition,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-orange-500"
+                  >
+                    <option value="new">New</option>
+                    <option value="like-new">Like New</option>
+                    <option value="used">Used</option>
+                    <option value="refurbished">Refurbished</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Selling Price (৳) *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={formData.price}
+                    onChange={(event) =>
+                      setFormData((previous) => ({
+                        ...previous,
+                        price: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="mb-2 block text-sm font-medium text-[#442719]">
+                <label className="mb-2 block text-sm font-medium text-gray-700">
                   Location *
                 </label>
-
                 <input
                   required
                   value={formData.location}
@@ -827,36 +771,33 @@ export default function MyEquipmentPage() {
                       location: event.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
                 />
               </div>
 
-              {/* Image URL */}
               <div>
-                <label className="mb-2 block text-sm font-medium text-[#442719]">
-                  Image URL *
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Image URLs * (one URL per line, maximum 10)
                 </label>
-
-                <input
+                <textarea
                   required
-                  type="url"
-                  value={formData.image}
+                  rows={4}
+                  value={formData.images}
                   onChange={(event) =>
                     setFormData((previous) => ({
                       ...previous,
-                      image: event.target.value,
+                      images: event.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                  placeholder={"https://example.com/image-1.jpg\nhttps://example.com/image-2.jpg"}
+                  className="w-full resize-y rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
                 />
               </div>
 
-              {/* Description */}
               <div>
-                <label className="mb-2 block text-sm font-medium text-[#442719]">
+                <label className="mb-2 block text-sm font-medium text-gray-700">
                   Description *
                 </label>
-
                 <textarea
                   required
                   minLength={10}
@@ -868,17 +809,16 @@ export default function MyEquipmentPage() {
                       description: event.target.value,
                     }))
                   }
-                  className="w-full resize-y rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                  className="w-full resize-y rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
                 />
               </div>
 
-              {/* Modal Actions */}
               <div className="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={handleCloseEdit}
                   disabled={saving}
-                  className="rounded-xl border border-[#eee4da] px-5 py-3 text-sm font-semibold text-[#6b5a50] transition hover:bg-[#faf7f2] disabled:opacity-50"
+                  className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -886,7 +826,7 @@ export default function MyEquipmentPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ea580c] px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving ? (
                     <>

@@ -195,3 +195,40 @@ export async function deleteListing(
     }
   );
 }
+
+
+interface ListingImageUploadResponse {
+  success: boolean;
+  message: string;
+  data: {
+    url: string;
+  };
+}
+
+// ==========================================
+// UPLOAD LISTING IMAGE
+// ==========================================
+
+export async function uploadListingImage(
+  image: File
+): Promise<string> {
+  const formData = new FormData();
+
+  formData.append("image", image);
+
+  const response = await apiRequest<ListingImageUploadResponse>(
+    "/api/upload",
+    {
+      method: "POST",
+      requiresAuth: true,
+      body: formData,
+    }
+  );
+
+  if (!response.success || !response.data?.url) {
+    throw new Error(response.message || "Image upload failed.");
+  }
+
+  return response.data.url;
+}
+

@@ -1,7 +1,12 @@
 
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -11,62 +16,83 @@ import {
   ArrowLeft,
   Save,
   Info,
-  X,
+
   Loader2,
+  Trash2,
 } from "lucide-react";
 
 import {
-  addEquipment,
-  uploadEquipmentImage,
-  type CreateEquipmentData,
-} from "@/services/equipment.service";
+  createListing,
+  uploadListingImage,
+  type CreateListingData,
+  type ListingCondition,
+} from "@/services/listing.service";
+import { useCategories } from "@/hooks/use-categories";
+import { useAuth } from "@/hooks/use-auth";
 
-type RentalType = "daily" | "weekly" | "monthly";
+const MAX_IMAGES = 10;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
 
 const initialFormData = {
-  name: "",
-  category: "",
-  rentalType: "daily" as RentalType,
-  pricePerDay: "",
-  availableQuantity: "1",
-  condition: "Good",
-  brand: "",
-  model: "",
+  title: "",
+  categoryId: "",
+  price: "",
+  condition: "used" as ListingCondition,
   location: "",
   description: "",
-  termsAndConditions: "",
 };
 
-export default function AddEquipmentPage() {
+export default function AddListingPage() {
   const router = useRouter();
+  const { isSeller, loading: authLoading } = useAuth();
+
+  const {
+    categories,
+    loading: categoriesLoading,
+    error: categoryError,
+  } = useCategories();
 
   const [formData, setFormData] = useState(initialFormData);
-
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState("");
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Dynamic rental price label
-  const rentalPriceLabel =
-    formData.rentalType === "daily"
-      ? "Per Day"
-      : formData.rentalType === "weekly"
-        ? "Per Week"
-        : "Per Month";
+  // ==========================================
+  // SELLER ACCESS
+  // ==========================================
 
-  // Cleanup image preview URL
+useEffect(() => {
+  if (!authLoading && !isSeller) {
+    router.replace("/dashboard");
+  }
+}, [authLoading, isSeller, router]);
+
+  // ==========================================
+  // CLEANUP IMAGE PREVIEWS
+  // ==========================================
+
   useEffect(() => {
-    if (!imagePreview) return;
-
     return () => {
-      URL.revokeObjectURL(imagePreview);
+      imagePreviews.forEach((preview) => {
+        URL.revokeObjectURL(preview);
+      });
     };
-  }, [imagePreview]);
+  }, [imagePreviews]);
 
-  // Handle input changes
+  // ==========================================
+  // HANDLE INPUT CHANGES
+  // ==========================================
+
   const handleChange = (
     event: ChangeEvent<
       HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -83,127 +109,162 @@ export default function AddEquipmentPage() {
     setSuccess("");
   };
 
-  // Handle image selection
-  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  // ==========================================
+  // HANDLE IMAGE SELECTION
+  // ==========================================
 
-    if (!file) return;
+  const handleImageChange = (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const selectedFiles = Array.from(event.target.files ?? []);
+
+    event.target.value = "";
+
+    if (selectedFiles.length === 0) return;
 
     setError("");
     setSuccess("");
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/gif",
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      setError("Please select a JPG, PNG, WEBP or GIF image.");
-      event.target.value = "";
+    if (imageFiles.length + selectedFiles.length > MAX_IMAGES) {
+      setError(`You can upload a maximum of ${MAX_IMAGES} images.`);
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image size cannot exceed 5 MB.");
-      event.target.value = "";
-      return;
+    for (const file of selectedFiles) {
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        setError("Only JPEG, PNG, WebP and GIF images are allowed.");
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        setError(`${file.name} exceeds the 5 MB size limit.`);
+        return;
+      }
     }
 
-    const previewUrl = URL.createObjectURL(file);
+    const newPreviews = selectedFiles.map((file) =>
+      URL.createObjectURL(file)
+    );
 
-    setImageFile(file);
-    setImagePreview(previewUrl);
+    setImageFiles((previous) => [...previous, ...selectedFiles]);
+    setImagePreviews((previous) => [...previous, ...newPreviews]);
   };
 
-  // Remove selected image
-  const handleRemoveImage = () => {
-    setImageFile(null);
-    setImagePreview("");
+  // ==========================================
+  // REMOVE IMAGE
+  // ==========================================
 
-    const fileInput = document.getElementById(
-      "equipmentImage"
-    ) as HTMLInputElement | null;
+  const handleRemoveImage = (index: number) => {
+    URL.revokeObjectURL(imagePreviews[index]);
 
-    if (fileInput) {
-      fileInput.value = "";
-    }
+    setImageFiles((previous) =>
+      previous.filter((_, currentIndex) => currentIndex !== index)
+    );
+
+    setImagePreviews((previous) =>
+      previous.filter((_, currentIndex) => currentIndex !== index)
+    );
   };
 
-  // Reset form
+  // ==========================================
+  // RESET FORM
+  // ==========================================
+
   const handleReset = () => {
+    imagePreviews.forEach((preview) => {
+      URL.revokeObjectURL(preview);
+    });
+
     setFormData(initialFormData);
-
-    handleRemoveImage();
-
+    setImageFiles([]);
+    setImagePreviews([]);
     setError("");
     setSuccess("");
   };
 
-  // Submit equipment
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  // ==========================================
+  // SUBMIT LISTING
+  // ==========================================
+
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
-    if (!imageFile) {
-      setError("Please select an equipment image.");
+    if (!isSeller) {
+      setError("Only approved sellers can create listings.");
       return;
     }
 
-    const price = Number(formData.pricePerDay);
-    const quantity = Number(formData.availableQuantity);
+    if (!formData.categoryId) {
+      setError("Please select a category.");
+      return;
+    }
+
+    if (imageFiles.length === 0) {
+      setError("Please upload at least one listing image.");
+      return;
+    }
+
+    const price = Number(formData.price);
 
     if (!Number.isFinite(price) || price <= 0) {
-      setError("Please enter a valid rental price.");
+      setError("Please enter a valid selling price.");
       return;
     }
 
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      setError("Available quantity must be at least 1.");
+    if (formData.title.trim().length < 2) {
+      setError("Listing title must contain at least 2 characters.");
+      return;
+    }
+
+    if (formData.description.trim().length < 10) {
+      setError("Description must contain at least 10 characters.");
       return;
     }
 
     try {
       setLoading(true);
 
-      // Step 1: Upload image
-      const imageUrl = await uploadEquipmentImage(imageFile);
+      // Step 1: Upload all selected images
+      const imageUrls: string[] = [];
 
-      if (!imageUrl) {
-        throw new Error("Image upload failed. Please try again.");
+      for (const image of imageFiles) {
+        const imageUrl = await uploadListingImage(image);
+
+        if (!imageUrl) {
+          throw new Error(`Failed to upload ${image.name}.`);
+        }
+
+        imageUrls.push(imageUrl);
       }
 
-      // Step 2: Prepare equipment data
-      const equipmentData: CreateEquipmentData = {
-        name: formData.name.trim(),
-        category: formData.category,
-        rentalType: formData.rentalType,
-        pricePerDay: price,
-        availableQuantity: quantity,
-        condition: formData.condition,
-        brand: formData.brand.trim(),
-        model: formData.model.trim(),
-        location: formData.location.trim(),
+      // Step 2: Prepare listing data
+      const listingData: CreateListingData = {
+        title: formData.title.trim(),
         description: formData.description.trim(),
-        termsAndConditions: formData.termsAndConditions.trim(),
-        image: imageUrl,
+        images: imageUrls,
+        price,
+        categoryId: formData.categoryId,
+        condition: formData.condition,
+        location: formData.location.trim(),
       };
 
-      // Step 3: Save equipment
-      const response = await addEquipment(equipmentData);
+      // Step 3: Create listing
+      const response = await createListing(listingData);
 
       if (!response.success) {
-        throw new Error(response.message || "Failed to add equipment.");
+        throw new Error(response.message || "Failed to create listing.");
       }
 
       setSuccess(
-        "Equipment submitted successfully! It is waiting for admin approval."
+        "Listing submitted successfully! It is waiting for admin approval."
       );
 
-      // Step 4: Redirect to My Equipment
+      // Step 4: Redirect to My Listings
       window.setTimeout(() => {
         router.push("/dashboard/owner/my-equipment");
         router.refresh();
@@ -219,253 +280,196 @@ export default function AddEquipmentPage() {
     }
   };
 
+  // ==========================================
+  // LOADING / ACCESS STATE
+  // ==========================================
+
+  if (authLoading || !isSeller) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="animate-spin text-orange-600" size={32} />
+      </div>
+    );
+  }
+
+  // ==========================================
+  // UI
+  // ==========================================
+
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       {/* Page Heading */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-semibold tracking-wider text-[#ea580c] uppercase">
-            Owner Dashboard
+          <p className="text-sm font-semibold tracking-wider text-orange-600 uppercase">
+            Seller Dashboard
           </p>
 
-          <h1 className="mt-2 text-2xl font-bold text-[#442719] sm:text-3xl">
-            Add New Equipment
+          <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
+            Add New Listing
           </h1>
 
-          <p className="mt-2 text-sm text-[#9b8a7e]">
-            List your equipment and start earning through Rentora.
+          <p className="mt-2 text-sm text-muted-foreground">
+            List your pre-owned product and connect with potential buyers.
           </p>
         </div>
 
         <Link
           href="/dashboard/owner/my-equipment"
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#eee4da] bg-white px-5 py-3 text-sm font-semibold text-[#442719] transition hover:bg-[#faf7f2]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-secondary"
         >
           <ArrowLeft size={18} />
-          My Equipment
+          My Listings
         </Link>
       </section>
 
       {/* Information Notice */}
-      <section className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-5">
+      <section className="flex items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/30">
         <Info size={21} className="mt-0.5 shrink-0 text-blue-600" />
 
         <div>
-          <h3 className="font-semibold text-blue-900">
-            Before Listing Your Equipment
+          <h3 className="font-semibold text-blue-900 dark:text-blue-300">
+            Before Creating Your Listing
           </h3>
 
-          <p className="mt-1 text-sm leading-6 text-blue-800/80">
-            Provide accurate equipment details, clear images, and a fair rental
-            price. Your listing will remain pending until an administrator
-            approves it.
+          <p className="mt-1 text-sm leading-6 text-blue-800/80 dark:text-blue-200/80">
+            Provide accurate product details, a fair price and clear images.
+            Your listing will remain pending until an administrator approves it.
           </p>
         </div>
       </section>
 
-      {/* Equipment Form */}
-      <section className="rounded-2xl border border-[#eee4da] bg-white p-6 sm:p-8">
+      {/* Listing Form */}
+      <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="mb-7 flex items-center gap-3">
-          <div className="rounded-xl bg-[#fff0e5] p-3 text-[#ea580c]">
+          <div className="rounded-xl bg-orange-100 p-3 text-orange-600 dark:bg-orange-950/40">
             <PackagePlus size={23} />
           </div>
 
           <div>
-            <h2 className="text-lg font-bold text-[#442719]">
-              Equipment Information
+            <h2 className="text-lg font-bold text-foreground">
+              Listing Information
             </h2>
 
-            <p className="text-sm text-[#9b8a7e]">
-              Fill in the details below.
+            <p className="text-sm text-muted-foreground">
+              Fill in your product details below.
             </p>
           </div>
         </div>
 
-        {/* Error Message */}
+        {/* Error */}
         {error && (
           <div
             role="alert"
-            className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
           >
             {error}
           </div>
         )}
 
-        {/* Success Message */}
+        {/* Success */}
         {success && (
           <div
             role="status"
-            className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+            className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300"
           >
             {success}
           </div>
         )}
 
+        {/* Category Error */}
+        {categoryError && (
+          <div
+            role="alert"
+            className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            Failed to load categories: {categoryError}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid gap-5 sm:grid-cols-2">
-            {/* Equipment Name */}
+            {/* Title */}
             <div>
               <label
-                htmlFor="name"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
+                htmlFor="title"
+                className="mb-2 block text-sm font-semibold text-foreground"
               >
-                Equipment Name *
+                Listing Title *
               </label>
 
               <input
-                id="name"
-                name="name"
+                id="title"
+                name="title"
                 type="text"
                 required
                 minLength={2}
-                value={formData.name}
+                maxLength={150}
+                value={formData.title}
                 onChange={handleChange}
-                placeholder="e.g. Professional DSLR Camera"
-                className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm transition outline-none focus:border-[#ea580c]"
+                disabled={loading}
+                placeholder="e.g. Samsung Galaxy Smartphone"
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-orange-500 disabled:opacity-60"
               />
             </div>
 
             {/* Category */}
             <div>
               <label
-                htmlFor="category"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
+                htmlFor="categoryId"
+                className="mb-2 block text-sm font-semibold text-foreground"
               >
                 Category *
               </label>
 
               <select
-                id="category"
-                name="category"
+                id="categoryId"
+                name="categoryId"
                 required
-                value={formData.category}
+                value={formData.categoryId}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm transition outline-none focus:border-[#ea580c]"
+                disabled={loading || categoriesLoading}
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-orange-500 disabled:opacity-60"
               >
-                <option value="">Select Category</option>
-                <option value="Construction">Construction</option>
-                <option value="Photography">Photography</option>
-                <option value="Electronics">Electronics</option>
-                <option value="Vehicles">Vehicles</option>
-                <option value="Agriculture">Agriculture</option>
-                <option value="Home Appliances">Home Appliances</option>
-                <option value="Tools">Tools</option>
-                <option value="Other">Other</option>
+                <option value="">
+                  {categoriesLoading ? "Loading categories..." : "Select Category"}
+                </option>
+
+                {categories.map((category) => (
+                  <option key={category._id} value={category._id}>
+                    {category.name}
+                  </option>
+                ))}
               </select>
+
+              {!categoriesLoading && categories.length === 0 && (
+                <p className="mt-1 text-xs text-red-600">
+                  No active categories available.
+                </p>
+              )}
             </div>
 
-            {/* Brand */}
+            {/* Price */}
             <div>
               <label
-                htmlFor="brand"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
+                htmlFor="price"
+                className="mb-2 block text-sm font-semibold text-foreground"
               >
-                Brand *
+                Selling Price (৳) *
               </label>
 
               <input
-                id="brand"
-                name="brand"
-                type="text"
-                required
-                value={formData.brand}
-                onChange={handleChange}
-                placeholder="e.g. Canon, Bosch, Samsung"
-                className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm transition outline-none focus:border-[#ea580c]"
-              />
-            </div>
-
-            {/* Model */}
-            <div>
-              <label
-                htmlFor="model"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
-              >
-                Model *
-              </label>
-
-              <input
-                id="model"
-                name="model"
-                type="text"
-                required
-                value={formData.model}
-                onChange={handleChange}
-                placeholder="Enter equipment model"
-                className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm transition outline-none focus:border-[#ea580c]"
-              />
-            </div>
-
-            {/* Rental Type */}
-            <div>
-              <label
-                htmlFor="rentalType"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
-              >
-                Rental Type *
-              </label>
-
-              <select
-                id="rentalType"
-                name="rentalType"
-                required
-                value={formData.rentalType}
-                onChange={handleChange}
-                className="w-full rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
-              >
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
-            </div>
-
-            {/* Rental Price */}
-            <div>
-              <label
-                htmlFor="pricePerDay"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
-              >
-                Rental Price {rentalPriceLabel} (৳) *
-              </label>
-
-              <input
-                id="pricePerDay"
-                name="pricePerDay"
+                id="price"
+                name="price"
                 type="number"
                 min="1"
                 step="0.01"
                 required
-                value={formData.pricePerDay}
+                value={formData.price}
                 onChange={handleChange}
-                placeholder="e.g. 1500"
-                className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
-              />
-
-              <p className="mt-1 text-xs text-[#9b8a7e]">
-                Enter the price for each {formData.rentalType} rental period.
-              </p>
-            </div>
-
-            {/* Available Quantity */}
-            <div>
-              <label
-                htmlFor="availableQuantity"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
-              >
-                Available Quantity *
-              </label>
-
-              <input
-                id="availableQuantity"
-                name="availableQuantity"
-                type="number"
-                min="1"
-                step="1"
-                required
-                value={formData.availableQuantity}
-                onChange={handleChange}
-                placeholder="e.g. 5"
-                className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                disabled={loading}
+                placeholder="e.g. 15000"
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-orange-500 disabled:opacity-60"
               />
             </div>
 
@@ -473,9 +477,9 @@ export default function AddEquipmentPage() {
             <div>
               <label
                 htmlFor="condition"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
+                className="mb-2 block text-sm font-semibold text-foreground"
               >
-                Equipment Condition *
+                Product Condition *
               </label>
 
               <select
@@ -484,12 +488,13 @@ export default function AddEquipmentPage() {
                 required
                 value={formData.condition}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                disabled={loading}
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-orange-500 disabled:opacity-60"
               >
-                <option value="New">New</option>
-                <option value="Like New">Like New</option>
-                <option value="Good">Good</option>
-                <option value="Fair">Fair</option>
+                <option value="new">New</option>
+                <option value="like-new">Like New</option>
+                <option value="used">Used</option>
+                <option value="refurbished">Refurbished</option>
               </select>
             </div>
 
@@ -497,7 +502,7 @@ export default function AddEquipmentPage() {
             <div className="sm:col-span-2">
               <label
                 htmlFor="location"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
+                className="mb-2 block text-sm font-semibold text-foreground"
               >
                 Location *
               </label>
@@ -507,10 +512,12 @@ export default function AddEquipmentPage() {
                 name="location"
                 type="text"
                 required
+                maxLength={150}
                 value={formData.location}
                 onChange={handleChange}
-                placeholder="City or area"
-                className="w-full rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                disabled={loading}
+                placeholder="e.g. Mymensingh, Bangladesh"
+                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-orange-500 disabled:opacity-60"
               />
             </div>
 
@@ -518,9 +525,9 @@ export default function AddEquipmentPage() {
             <div className="sm:col-span-2">
               <label
                 htmlFor="description"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
+                className="mb-2 block text-sm font-semibold text-foreground"
               >
-                Equipment Description *
+                Product Description *
               </label>
 
               <textarea
@@ -529,121 +536,114 @@ export default function AddEquipmentPage() {
                 rows={5}
                 required
                 minLength={10}
+                maxLength={5000}
                 value={formData.description}
                 onChange={handleChange}
-                placeholder="Describe your equipment, features, usage instructions, and rental conditions..."
-                className="w-full resize-y rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
-              />
-            </div>
-
-            {/* Terms and Conditions */}
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="termsAndConditions"
-                className="mb-2 block text-sm font-semibold text-[#442719]"
-              >
-                Terms and Conditions *
-              </label>
-
-              <textarea
-                id="termsAndConditions"
-                name="termsAndConditions"
-                rows={4}
-                required
-                minLength={5}
-                value={formData.termsAndConditions}
-                onChange={handleChange}
-                placeholder="Write rental rules, security deposit details, return policy, and other conditions..."
-                className="w-full resize-y rounded-xl border border-[#eee4da] px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
+                disabled={loading}
+                placeholder="Describe the product, its features, usage history and any important details..."
+                className="w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-orange-500 disabled:opacity-60"
               />
             </div>
           </div>
 
           {/* Image Upload */}
-          <div className="border-t border-[#eee4da] pt-6">
-            <h3 className="mb-2 font-bold text-[#442719]">
-              Equipment Image *
+          <div className="border-t border-border pt-6">
+            <h3 className="mb-2 font-bold text-foreground">
+              Product Images *
             </h3>
 
-            <p className="mb-4 text-sm text-[#9b8a7e]">
-              Upload a clear image of your equipment. Maximum size: 5 MB.
+            <p className="mb-4 text-sm text-muted-foreground">
+              Upload 1–10 clear product images. Each image must be 5 MB or smaller.
             </p>
 
             <label
-              htmlFor="equipmentImage"
-              className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#e5d8ca] bg-[#faf7f2] px-5 py-10 text-center transition hover:border-[#ea580c] hover:bg-orange-50"
+              htmlFor="listingImages"
+              className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-secondary/40 px-5 py-10 text-center transition hover:border-orange-500 hover:bg-secondary"
             >
-              {imagePreview ? (
-                <div className="relative mb-4 h-40 w-full overflow-hidden rounded-xl">
-                  <Image
-                    src={imagePreview}
-                    alt="Equipment preview"
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-              ) : (
-                <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#ea580c] shadow-sm">
-                  <ImagePlus size={27} />
-                </div>
-              )}
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-card text-orange-600 shadow-sm">
+                <ImagePlus size={27} />
+              </div>
 
-              <span className="font-semibold text-[#442719]">
-                {imageFile
-                  ? "Change selected image"
-                  : "Click to upload an image"}
+              <span className="font-semibold text-foreground">
+                Click to select product images
               </span>
 
-              <span className="mt-2 text-xs text-[#9b8a7e]">
-                PNG, JPG, WEBP or GIF
+              <span className="mt-2 text-xs text-muted-foreground">
+                JPEG, PNG, WebP or GIF
               </span>
-
-              {imageFile && (
-                <span className="mt-3 text-sm font-medium text-green-700">
-                  Selected: {imageFile.name}
-                </span>
-              )}
 
               <input
-                id="equipmentImage"
+                id="listingImages"
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                required={!imageFile}
-                disabled={loading}
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                disabled={loading || imageFiles.length >= MAX_IMAGES}
                 className="hidden"
                 onChange={handleImageChange}
               />
             </label>
 
-            {imageFile && (
-              <button
-                type="button"
-                onClick={handleRemoveImage}
-                disabled={loading}
-                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-red-600 hover:text-red-700 disabled:opacity-50"
-              >
-                <X size={16} />
-                Remove Image
-              </button>
+            {/* Image Previews */}
+            {imageFiles.length > 0 && (
+              <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {imagePreviews.map((preview, index) => (
+                  <div
+                    key={`${imageFiles[index].name}-${index}`}
+                    className="group relative"
+                  >
+                    <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-secondary">
+                      <Image
+                        src={preview}
+                        alt={`Product preview ${index + 1}`}
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(index)}
+                      disabled={loading}
+                      aria-label={`Remove image ${index + 1}`}
+                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow transition hover:bg-red-700 disabled:opacity-50"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+
+                    <p className="mt-2 truncate text-xs text-muted-foreground">
+                      {imageFiles[index].name}
+                    </p>
+                  </div>
+                ))}
+              </div>
             )}
+
+            <p className="mt-3 text-xs text-muted-foreground">
+              {imageFiles.length} / {MAX_IMAGES} images selected
+            </p>
           </div>
 
           {/* Submit Buttons */}
-          <div className="flex flex-col-reverse justify-end gap-3 border-t border-[#eee4da] pt-6 sm:flex-row">
+          <div className="flex flex-col-reverse justify-end gap-3 border-t border-border pt-6 sm:flex-row">
             <button
               type="button"
               onClick={handleReset}
               disabled={loading}
-              className="rounded-xl border border-[#eee4da] px-6 py-3 text-sm font-semibold text-[#6b5a50] transition hover:bg-[#faf7f2] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
             >
               Reset Form
             </button>
 
             <button
               type="submit"
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ea580c] px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={
+                loading ||
+                categoriesLoading ||
+                categories.length === 0 ||
+                imageFiles.length === 0
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -653,7 +653,7 @@ export default function AddEquipmentPage() {
               ) : (
                 <>
                   <Save size={18} />
-                  Submit Equipment
+                  Submit Listing
                 </>
               )}
             </button>

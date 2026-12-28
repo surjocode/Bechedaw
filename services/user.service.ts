@@ -4,13 +4,17 @@ import { apiRequest } from "@/lib/api";
 export type UserRole = "user" | "seller" | "admin";
 
 export interface User {
-  _id?: string;
+  _id: string;
   name: string;
   email: string;
-  image?: string;
+  image?: string | null;
   role: UserRole;
+  phone?: string;
+  address?: string;
+  sellerStatus?: "pending" | "approved" | "rejected";
+  businessName?: string;
+  isBanned?: boolean;
   createdAt?: string;
-  updatedAt?: string;
 }
 
 interface ApiResponse<T> {
@@ -19,23 +23,8 @@ interface ApiResponse<T> {
   data: T;
 }
 
-// Get logged-in user's profile
-export const getMyProfile = async (): Promise<ApiResponse<User>> => {
-  return apiRequest<ApiResponse<User>>("/api/users", {
+export const getAllUsers = async (): Promise<ApiResponse<User[]>> => {
+  return apiRequest<ApiResponse<User[]>>("/api/admin/users", {
     requiresAuth: true,
-  });
-};
-
-// Update logged-in user's profile
-export const updateMyProfile = async (
-  updates: {
-    name?: string;
-    image?: string;
-  }
-): Promise<ApiResponse<User>> => {
-  return apiRequest<ApiResponse<User>>("/api/users", {
-    method: "PATCH",
-    requiresAuth: true,
-    body: JSON.stringify(updates),
   });
 };

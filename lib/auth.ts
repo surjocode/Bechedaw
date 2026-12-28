@@ -5,7 +5,7 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
 
 const MONGODB_URI = process.env.MONGODB_URI;
-const DB_NAME = process.env.DB_NAME || "rentora";
+const DB_NAME = process.env.DB_NAME || "bechedaw";
 
 if (!MONGODB_URI) {
   throw new Error("MONGODB_URI is missing from .env.local");
@@ -40,14 +40,14 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       role: {
-        type: ["renter", "owner", "admin"],
+        type: ["user", "seller", "admin"],
         required: false,
-        defaultValue: "renter",
+        defaultValue: "user",
         input: false,
       },
     },
   },
-  //
+
   plugins: [
     jwt({
       jwt: {
@@ -58,10 +58,11 @@ export const auth = betterAuth({
       },
     }),
   ],
+
   session: {
     cookieCache: {
       enabled: true,
-      maxAge: 7 * 24 * 60 * 60, // Cache duration in seconds (5 minutes)
+      maxAge: 7 * 24 * 60 * 60,
     },
   },
 });

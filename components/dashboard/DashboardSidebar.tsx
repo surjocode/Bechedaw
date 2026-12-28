@@ -13,7 +13,6 @@ import {
   PlusCircle,
   ClipboardList,
   Users,
-  Settings,
   LogOut,
   X,
   ChartNoAxesCombined,
@@ -36,84 +35,35 @@ interface DashboardLink {
   icon: LucideIcon;
 }
 
-// Customer Sidebar
-const customerLinks: DashboardLink[] = [
-  {
-    name: "Overview",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "My Rentals",
-    href: "/dashboard/my-rentals",
-    icon: Package,
-  },
-  {
-    name: "Favorites",
-    href: "/dashboard/favorites",
-    icon: Heart,
-  },
-  {
-    name: "Profile",
-    href: "/dashboard/profile",
-    icon: UserRound,
-  },
+const userLinks: DashboardLink[] = [
+  { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { name: "My Orders", href: "/dashboard/my-rentals", icon: Package },
+  { name: "Wishlist", href: "/dashboard/favorites", icon: Heart },
+  { name: "Profile", href: "/dashboard/profile", icon: UserRound },
 ];
 
-// Owner Sidebar
-const ownerLinks: DashboardLink[] = [
+const sellerLinks: DashboardLink[] = [
+  { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   {
-    name: "Overview",
-    href: "/dashboard/owner",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "Add Equipment",
+    name: "Add Listing",
     href: "/dashboard/owner/add-equipment",
     icon: PlusCircle,
   },
   {
-    name: "My Equipment",
+    name: "My Listings",
     href: "/dashboard/owner/my-equipment",
     icon: Package,
   },
-  {
-    name: "Rental Requests",
-    href: "/dashboard/owner/rental-requests",
-    icon: ClipboardList,
-  },
-  {
-    name: "Platform Analytics",
-    href: "/dashboard/owner/analytics",
-    icon: ChartNoAxesCombined,
-  },
-  {
-    name: "My Profile",
-    href: "/dashboard/owner/profile",
-    icon: UserRound,
-  },
+  { name: "My Profile", href: "/dashboard/profile", icon: UserRound },
 ];
 
-// Admin Sidebar
 const adminLinks: DashboardLink[] = [
+  { name: "Dashboard Overview", href: "/dashboard/admin", icon: LayoutDashboard },
+  { name: "Manage Users", href: "/dashboard/admin/users", icon: Users },
+  { name: "Manage Listings", href: "/dashboard/admin/equipment", icon: Package },
   {
-    name: "Dashboard Overview",
-    href: "/dashboard/admin",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "Manage Users",
-    href: "/dashboard/admin/users",
-    icon: Users,
-  },
-  {
-    name: "Manage Equipment",
-    href: "/dashboard/admin/equipment",
-    icon: Package,
-  },
-  {
-    name: "Manage Rentals",
-    href: "/dashboard/admin/rentals",
+    name: "Seller Applications",
+    href: "/dashboard/admin/seller-applications",
     icon: ClipboardList,
   },
   {
@@ -121,11 +71,7 @@ const adminLinks: DashboardLink[] = [
     href: "/dashboard/admin/analytics",
     icon: ChartNoAxesCombined,
   },
-  {
-    name: "My Profile",
-    href: "/dashboard/admin/profile",
-    icon: UserRound,
-  },
+  { name: "My Profile", href: "/dashboard/profile", icon: UserRound },
 ];
 
 export default function DashboardSidebar({
@@ -135,38 +81,42 @@ export default function DashboardSidebar({
   const pathname = usePathname();
   const router = useRouter();
 
-  // Better Auth session
   const { data: session, isPending } = authClient.useSession();
 
   const user = session?.user;
   const role = user?.role;
 
-  // Role label
   const roleLabel =
     role === "admin"
       ? "Administrator"
-      : role === "owner"
-        ? "Equipment Owner"
-        : role === "renter"
-          ? "Customer"
-          : "User";
+      : role === "seller"
+        ? "Seller"
+        : role === "user"
+          ? "User"
+          : "Account";
 
-  // Render navigation links
-  const renderLinks = (links: DashboardLink[]) => {
-    return links.map((link) => {
+  const activeLinks =
+    role === "admin"
+      ? adminLinks
+      : role === "seller"
+        ? sellerLinks
+        : userLinks;
+
+  const panelLabel =
+    role === "admin"
+      ? "Admin Panel"
+      : role === "seller"
+        ? "Seller Panel"
+        : "User Panel";
+
+  const renderLinks = (links: DashboardLink[]) =>
+    links.map((link) => {
       const Icon = link.icon;
 
       const isActive =
         pathname === link.href ||
         (link.href !== "/dashboard" &&
-          link.href !== "/dashboard/admin" &&
-          link.href !== "/dashboard/owner" &&
-          pathname.startsWith(`${link.href}/`)) ||
-        (link.href === "/dashboard/admin" &&
-          pathname.startsWith("/dashboard/admin") &&
-          pathname === "/dashboard/admin") ||
-        (link.href === "/dashboard/owner" &&
-          pathname === "/dashboard/owner");
+          pathname.startsWith(`${link.href}/`));
 
       return (
         <Link
@@ -175,8 +125,8 @@ export default function DashboardSidebar({
           onClick={onClose}
           className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
             isActive
-              ? "bg-[#ea580c] text-white shadow-md"
-              : "text-[#6b5a50] hover:bg-[#f5eee7] hover:text-[#442719]"
+              ? "bg-orange-500 text-white shadow-md"
+              : "text-gray-600 hover:bg-orange-50 hover:text-orange-700"
           }`}
         >
           <Icon size={19} />
@@ -184,9 +134,7 @@ export default function DashboardSidebar({
         </Link>
       );
     });
-  };
 
-  // Logout handler
   const handleLogout = async () => {
     try {
       const result = await authClient.signOut();
@@ -206,16 +154,14 @@ export default function DashboardSidebar({
     }
   };
 
-  // Loading state
   if (isPending) {
     return (
-      <aside className="hidden h-screen w-72 shrink-0 border-r border-[#eee4da] bg-[#faf7f2] lg:block" />
+      <aside className="hidden h-screen w-72 shrink-0 border-r border-gray-200 bg-gray-50 lg:block" />
     );
   }
 
   return (
     <>
-      {/* Mobile Overlay */}
       {isOpen && (
         <button
           type="button"
@@ -226,26 +172,24 @@ export default function DashboardSidebar({
       )}
 
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-screen w-72 shrink-0 flex-col border-r border-[#eee4da] bg-[#faf7f2] transition-transform duration-300 lg:sticky lg:top-0 lg:z-20 lg:translate-x-0 ${
+        className={`fixed left-0 top-0 z-50 flex h-screen w-72 shrink-0 flex-col border-r border-gray-200 bg-gray-50 transition-transform duration-300 lg:sticky lg:top-0 lg:z-20 lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Close Button */}
-        <div className="flex h-14 shrink-0 items-center justify-end border-b border-[#eee4da] px-4 lg:hidden">
+        <div className="flex h-14 shrink-0 items-center justify-end border-b border-gray-200 px-4 lg:hidden">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-[#442719] hover:bg-[#f0e7dd]"
+            className="rounded-lg p-2 text-gray-700 hover:bg-gray-100"
             aria-label="Close menu"
           >
             <X size={21} />
           </button>
         </div>
 
-        {/* Logged-in User Profile */}
-        <div className="shrink-0 border-b border-[#eee4da] p-5">
+        <div className="shrink-0 border-b border-gray-200 p-5">
           <div className="flex items-center gap-3">
-            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#ead7c5] bg-[#f0e7dd]">
+            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-orange-100 bg-orange-50">
               {user?.image ? (
                 <Image
                   src={user.image}
@@ -256,20 +200,20 @@ export default function DashboardSidebar({
                   className="object-cover"
                 />
               ) : (
-                <UserRound size={27} className="text-[#8b5e43]" />
+                <UserRound size={27} className="text-orange-600" />
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-sm font-bold text-[#442719]">
+              <h3 className="truncate text-sm font-bold text-gray-900">
                 {user?.name || "User"}
               </h3>
 
-              <p className="truncate text-xs text-[#927d6d]">
+              <p className="truncate text-xs text-gray-500">
                 {user?.email || "No email available"}
               </p>
 
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#f0e7dd] px-2 py-1 text-[10px] font-semibold text-[#8b5e43]">
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-1 text-[10px] font-semibold text-orange-700">
                 {role === "admin" ? (
                   <ShieldCheck size={11} />
                 ) : (
@@ -281,50 +225,19 @@ export default function DashboardSidebar({
           </div>
         </div>
 
-        {/* Navigation */}
         <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-6">
-          {/* Customer Sidebar */}
-          {role === "renter" && (
-            <div>
-              <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-[#a18d7e]">
-                Customer Panel
-              </p>
+          <div>
+            <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-400">
+              {panelLabel}
+            </p>
 
-              <div className="space-y-1">
-                {renderLinks(customerLinks)}
-              </div>
+            <div className="space-y-1">
+              {renderLinks(activeLinks)}
             </div>
-          )}
-
-          {/* Owner Sidebar */}
-          {role === "owner" && (
-            <div>
-              <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-[#a18d7e]">
-                Owner Panel
-              </p>
-
-              <div className="space-y-1">
-                {renderLinks(ownerLinks)}
-              </div>
-            </div>
-          )}
-
-          {/* Admin Sidebar */}
-          {role === "admin" && (
-            <div>
-              <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-[#a18d7e]">
-                Admin Panel
-              </p>
-
-              <div className="space-y-1">
-                {renderLinks(adminLinks)}
-              </div>
-            </div>
-          )}
+          </div>
         </nav>
 
-        {/* Logout */}
-        <div className="shrink-0 border-t border-[#eee4da] p-4">
+        <div className="shrink-0 border-t border-gray-200 p-4">
           <button
             type="button"
             onClick={handleLogout}
@@ -334,8 +247,8 @@ export default function DashboardSidebar({
             Logout
           </button>
 
-          <p className="mt-4 text-center text-xs text-[#a18d7e]">
-            © 2026 Rentora
+          <p className="mt-4 text-center text-xs text-gray-400">
+            © 2026 Bechedaw
           </p>
         </div>
       </aside>
