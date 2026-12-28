@@ -17,9 +17,12 @@ import {
   Mail,
   Loader2,
   RefreshCw,
+  Save,
+  AlertCircle,
+  CheckCircle,
 } from "lucide-react";
 
-import { getAllUsers } from "@/services/admin.service";
+import { getAllUsers, updateUserRole } from "@/services/admin.service";
 import type { User as ApiUser, UserRole } from "@/services/user.service";
 
 // ==========================================
@@ -58,8 +61,18 @@ export default function ManageUsersPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
   const [selectedUser, setSelectedUser] =
     useState<DisplayUser | null>(null);
+
+  const [roleDrafts, setRoleDrafts] = useState<
+    Record<string, UserRole>
+  >({});
+
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(
+    null
+  );
 
   // ==========================================
   // FETCH USERS
@@ -87,11 +100,15 @@ export default function ManageUsersPage() {
         }));
 
       setUsers(formattedUsers);
+
+      setRoleDrafts(
+        Object.fromEntries(
+          formattedUsers.map((user) => [user._id, user.role])
+        )
+      );
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load users."
+        err instanceof Error ? err.message : "Failed to load users."
       );
     } finally {
       setLoading(false);
@@ -194,6 +211,90 @@ export default function ManageUsersPage() {
   };
 
   // ==========================================
+  // CHANGE ROLE
+  // ==========================================
+
+  const handleRoleChange = (userId: string, role: UserRole) => {
+    setRoleDrafts((previous) => ({
+      ...previous,
+      [userId]: role,
+    }));
+
+    setError("");
+    setSuccess("");
+  };
+
+  // ==========================================
+  // UPDATE ROLE
+  // ==========================================
+
+  const handleUpdateRole = async (user: DisplayUser) => {
+    const newRole = roleDrafts[user._id];
+
+    if (!newRole || newRole === user.role) {
+      return;
+    }
+
+    if (user.isBanned) {
+      setError("Cannot change the role of a banned user.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to change ${user.name}'s role from ${roleToDisplay(user.role)} to ${roleToDisplay(newRole)}?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setUpdatingUserId(user._id);
+      setError("");
+      setSuccess("");
+
+      const response = await updateUserRole(user._id, newRole);
+
+      if (!response.success) {
+        throw new Error(response.message || "Failed to update user role.");
+      }
+
+      setUsers((previous) =>
+        previous.map((item) =>
+          item._id === user._id
+            ? { ...item, role: newRole }
+            : item
+        )
+      );
+
+      setSelectedUser((previous) =>
+        previous?._id === user._id
+          ? { ...previous, role: newRole }
+          : previous
+      );
+
+      setSuccess(
+        `${user.name}'s role successfully changed to ${roleToDisplay(newRole)}.`
+      );
+
+      await fetchUsers();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while updating the role."
+      );
+
+      setRoleDrafts((previous) => ({
+        ...previous,
+        [user._id]: user.role,
+      }));
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  // ==========================================
   // RENDER
   // ==========================================
 
@@ -226,12 +327,34 @@ export default function ManageUsersPage() {
 
       {error && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <p>{error}</p>
+          <div className="flex items-center gap-2">
+            <AlertCircle size={18} />
+            <p>{error}</p>
+          </div>
 
           <button
             type="button"
             onClick={() => setError("")}
             aria-label="Dismiss error"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
+      {/* SUCCESS MESSAGE */}
+
+      {success && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          <div className="flex items-center gap-2">
+            <CheckCircle size={18} />
+            <p>{success}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            aria-label="Dismiss success message"
           >
             <X size={18} />
           </button>
@@ -306,7 +429,7 @@ export default function ManageUsersPage() {
             </h2>
 
             <p className="mt-1 text-sm text-[#9b8a7e]">
-              View regular users, sellers and administrators.
+              View users, sellers and administrators.
             </p>
           </div>
 
@@ -349,7 +472,7 @@ export default function ManageUsersPage() {
             <button
               type="button"
               onClick={() => void fetchUsers()}
-              disabled={loading}
+              disabled={loading || updatingUserId !== null}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#eee4da] px-4 py-2.5 text-sm font-medium text-[#442719] transition hover:bg-[#faf7f2] disabled:opacity-50"
             >
               <RefreshCw
@@ -364,11 +487,12 @@ export default function ManageUsersPage() {
         {/* TABLE */}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[750px] text-left">
+          <table className="w-full min-w-[950px] text-left">
             <thead className="bg-[#faf7f2] text-xs tracking-wider text-[#9b8a7e] uppercase">
               <tr>
                 <th className="px-5 py-4">User</th>
-                <th className="px-5 py-4">Role</th>
+                <th className="px-5 py-4">Current Role</th>
+                <th className="px-5 py-4">Change Role</th>
                 <th className="px-5 py-4">Registration Date</th>
                 <th className="px-5 py-4 text-right">Actions</th>
               </tr>
@@ -377,7 +501,7 @@ export default function ManageUsersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="px-5 py-16 text-center">
+                  <td colSpan={5} className="px-5 py-16 text-center">
                     <Loader2
                       className="mx-auto animate-spin text-[#ea580c]"
                       size={32}
@@ -391,12 +515,19 @@ export default function ManageUsersPage() {
               ) : filteredUsers.length > 0 ? (
                 filteredUsers.map((user) => {
                   const RoleIcon = getRoleIcon(user.role);
+                  const selectedRole =
+                    roleDrafts[user._id] ?? user.role;
+
+                  const isUpdating = updatingUserId === user._id;
+                  const hasRoleChanged = selectedRole !== user.role;
 
                   return (
                     <tr
                       key={user._id}
                       className="border-t border-[#eee4da] transition hover:bg-[#faf7f2]"
                     >
+                      {/* USER */}
+
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           {user.image ? (
@@ -426,6 +557,8 @@ export default function ManageUsersPage() {
                         </div>
                       </td>
 
+                      {/* CURRENT ROLE */}
+
                       <td className="px-5 py-4">
                         <span
                           className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${getRoleStyle(user.role)}`}
@@ -433,11 +566,72 @@ export default function ManageUsersPage() {
                           <RoleIcon size={14} />
                           {roleToDisplay(user.role)}
                         </span>
+
+                        {user.isBanned && (
+                          <p className="mt-2 text-xs font-semibold text-red-600">
+                            Banned
+                          </p>
+                        )}
                       </td>
+
+                      {/* CHANGE ROLE */}
+
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={selectedRole}
+                            disabled={
+                              isUpdating ||
+                              updatingUserId !== null ||
+                              user.isBanned === true
+                            }
+                            onChange={(event) =>
+                              handleRoleChange(
+                                user._id,
+                                event.target.value as UserRole
+                              )
+                            }
+                            aria-label={`Change role for ${user.name}`}
+                            className="rounded-lg border border-[#eee4da] bg-white px-3 py-2 text-sm text-[#442719] outline-none focus:border-orange-400 disabled:cursor-not-allowed disabled:bg-gray-100"
+                          >
+                            <option value="user">User</option>
+                            <option value="seller">Seller</option>
+                            <option value="admin">Admin</option>
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleUpdateRole(user)}
+                            disabled={
+                              !hasRoleChanged ||
+                              isUpdating ||
+                              updatingUserId !== null ||
+                              user.isBanned === true
+                            }
+                            title="Update user role"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                          >
+                            {isUpdating ? (
+                              <Loader2
+                                size={14}
+                                className="animate-spin"
+                              />
+                            ) : (
+                              <Save size={14} />
+                            )}
+
+                            {isUpdating ? "Saving" : "Update"}
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* REGISTRATION DATE */}
 
                       <td className="px-5 py-4 text-sm text-[#6b5a50]">
                         {formatDate(user.createdAt)}
                       </td>
+
+                      {/* ACTIONS */}
 
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-end">
@@ -457,7 +651,7 @@ export default function ManageUsersPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={4} className="px-5 py-16 text-center">
+                  <td colSpan={5} className="px-5 py-16 text-center">
                     <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#faf7f2] text-[#a18d7e]">
                       <Users size={32} />
                     </div>
@@ -501,9 +695,13 @@ export default function ManageUsersPage() {
           </h3>
 
           <p className="mt-1 text-sm leading-6 text-purple-800/80">
-            User roles are managed through the appropriate account
-            approval workflows. Seller access is granted after an
-            administrator approves a seller application.
+            Administrators can manually change account roles. Banned
+            users cannot have their roles changed. Seller applications
+            remain the normal seller onboarding process.
+          </p>
+
+          <p className="mt-2 text-xs font-medium text-purple-800">
+            Warning: Do not change your own administrator role.
           </p>
         </div>
       </section>

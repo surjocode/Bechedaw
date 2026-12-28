@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Clock,
   CalendarCheck,
+  Store,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
@@ -149,6 +150,12 @@ const userActions: DashboardAction[] = [
     description: "Manage your account information.",
     href: "/dashboard/profile",
     icon: UserRound,
+  },
+  {
+    title: "Become a Seller",
+    description: "Apply for a seller account and start selling products.",
+    href: "/dashboard/become-seller",
+    icon: Store,
   },
 ];
 

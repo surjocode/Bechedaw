@@ -91,14 +91,15 @@ export const getAllUsers = async (): Promise<ApiResponse<User[]>> => {
 };
 
 // ==========================================
+// ==========================================
 // UPDATE USER ROLE
 // ==========================================
 
 export const updateUserRole = async (
   id: string,
-  role: "user" | "seller" | "admin"
-): Promise<ApiResponse<User>> => {
-  return apiRequest<ApiResponse<User>>(`/api/admin/users/${id}/role`, {
+  role: User["role"]
+): Promise<ApiResponse<null>> => {
+  return apiRequest<ApiResponse<null>>(`/api/admin/users/${id}/role`, {
     method: "PATCH",
     requiresAuth: true,
     body: JSON.stringify({ role }),

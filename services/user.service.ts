@@ -23,8 +23,32 @@ interface ApiResponse<T> {
   data: T;
 }
 
+export interface SellerApplicationInput {
+  businessName: string;
+  businessDescription: string;
+  nidOrDocument: string;
+}
+
+export interface SellerApplicationResponse {
+  applicationId: string;
+  status: "pending";
+}
+
 export const getAllUsers = async (): Promise<ApiResponse<User[]>> => {
   return apiRequest<ApiResponse<User[]>>("/api/admin/users", {
     requiresAuth: true,
   });
+};
+
+export const submitSellerApplication = async (
+  applicationData: SellerApplicationInput
+): Promise<ApiResponse<SellerApplicationResponse>> => {
+  return apiRequest<ApiResponse<SellerApplicationResponse>>(
+    "/api/users/seller-application",
+    {
+      method: "POST",
+      body: JSON.stringify(applicationData),
+      requiresAuth: true,
+    }
+  );
 };
