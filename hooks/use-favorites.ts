@@ -11,27 +11,22 @@ import {
   removeFavorite,
 } from "@/services/favorite.service";
 
-import type { Equipment } from "@/services/equipment.service";
+import type { Listing } from "@/services/listing.service";
 
 export function useFavorites() {
   const { isAuthenticated, loading: authLoading } = useAuth();
 
-  const [favorites, setFavorites] = useState<Equipment[]>([]);
+  const [favorites, setFavorites] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // ==========================================
-  // FETCH FAVORITES
-  // ==========================================
-
+  // FETCH WISHLIST
   const fetchFavorites = useCallback(async () => {
-    // Wait until authentication check is complete
     if (authLoading) {
       setLoading(true);
       return;
     }
 
-    // Do not call favorites API if user is logged out
     if (!isAuthenticated) {
       setFavorites([]);
       setError(null);
@@ -46,15 +41,15 @@ export function useFavorites() {
       const result = await getMyFavorites();
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to load favorites");
+        throw new Error(result.message || "Failed to load wishlist.");
       }
 
-      setFavorites(result.data);
+      setFavorites(result.data ?? []);
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : "Failed to fetch favorites";
+          : "Failed to fetch wishlist.";
 
       setError(message);
       throw error;
@@ -63,32 +58,36 @@ export function useFavorites() {
     }
   }, [isAuthenticated, authLoading]);
 
-  // ==========================================
-  // LOAD FAVORITES WHEN AUTHENTICATION CHANGES
-  // ==========================================
-
+  // LOAD WISHLIST WHEN AUTH CHANGES
   useEffect(() => {
-    void fetchFavorites().catch(() => {
-      // Error is already handled inside fetchFavorites
+    let isActive = true;
+
+    void Promise.resolve().then(() => {
+      if (isActive) {
+        void fetchFavorites().catch(() => {
+          // Error is already handled inside fetchFavorites.
+        });
+      }
     });
+
+    return () => {
+      isActive = false;
+    };
   }, [fetchFavorites]);
 
-  // ==========================================
-  // ADD TO FAVORITES
-  // ==========================================
-
-  const addToFavorites = async (equipmentId: string) => {
+  // ADD TO WISHLIST
+  const addToFavorites = async (listingId: string) => {
     if (!isAuthenticated) {
-      throw new Error("Please login to add equipment to favorites.");
+      throw new Error("Please login to add listings to your wishlist.");
     }
 
     try {
       setError(null);
 
-      const result = await addFavorite(equipmentId);
+      const result = await addFavorite(listingId);
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to add favorite");
+        throw new Error(result.message || "Failed to add listing.");
       }
 
       await fetchFavorites();
@@ -98,29 +97,26 @@ export function useFavorites() {
       const message =
         error instanceof Error
           ? error.message
-          : "Failed to add favorite";
+          : "Failed to add listing.";
 
       setError(message);
       throw error;
     }
   };
 
-  // ==========================================
-  // REMOVE FROM FAVORITES
-  // ==========================================
-
-  const removeFromFavorites = async (equipmentId: string) => {
+  // REMOVE FROM WISHLIST
+  const removeFromFavorites = async (listingId: string) => {
     if (!isAuthenticated) {
-      throw new Error("Please login to remove equipment from favorites.");
+      throw new Error("Please login to remove listings from your wishlist.");
     }
 
     try {
       setError(null);
 
-      const result = await removeFavorite(equipmentId);
+      const result = await removeFavorite(listingId);
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to remove favorite");
+        throw new Error(result.message || "Failed to remove listing.");
       }
 
       await fetchFavorites();
@@ -130,7 +126,7 @@ export function useFavorites() {
       const message =
         error instanceof Error
           ? error.message
-          : "Failed to remove favorite";
+          : "Failed to remove listing.";
 
       setError(message);
       throw error;

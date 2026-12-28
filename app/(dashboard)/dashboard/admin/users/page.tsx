@@ -12,56 +12,38 @@ import {
   BriefcaseBusiness,
   Filter,
   Eye,
-  MoreVertical,
   X,
   CalendarDays,
   Mail,
   Loader2,
   RefreshCw,
-  Save,
 } from "lucide-react";
 
-import {
-  getAllUsers,
-  updateUserRole,
-} from "@/services/admin.service";
-
-import type { User as ApiUser } from "@/services/user.service";
+import { getAllUsers } from "@/services/admin.service";
+import type { User as ApiUser, UserRole } from "@/services/user.service";
 
 // ==========================================
 // TYPES
 // ==========================================
 
-type UserRole = "Customer" | "Owner" | "Admin";
-type BackendRole = "renter" | "owner" | "admin";
-
 interface DisplayUser extends ApiUser {
   _id: string;
 }
 
+type RoleFilter = "All" | UserRole;
+
 // ==========================================
-// ROLE CONVERSION
+// ROLE HELPERS
 // ==========================================
 
-const roleToDisplay = (role: BackendRole): UserRole => {
+const roleToDisplay = (role: UserRole): string => {
   switch (role) {
-    case "renter":
-      return "Customer";
-    case "owner":
-      return "Owner";
+    case "user":
+      return "User";
+    case "seller":
+      return "Seller";
     case "admin":
       return "Admin";
-  }
-};
-
-const displayToRole = (role: UserRole): BackendRole => {
-  switch (role) {
-    case "Customer":
-      return "renter";
-    case "Owner":
-      return "owner";
-    case "Admin":
-      return "admin";
   }
 };
 
@@ -71,24 +53,13 @@ const displayToRole = (role: UserRole): BackendRole => {
 
 export default function ManageUsersPage() {
   const [users, setUsers] = useState<DisplayUser[]>([]);
-
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("All");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("All");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
   const [selectedUser, setSelectedUser] =
     useState<DisplayUser | null>(null);
-
-  const [editingUser, setEditingUser] =
-    useState<DisplayUser | null>(null);
-
-  const [newRole, setNewRole] =
-    useState<UserRole>("Customer");
-
-  const [updating, setUpdating] = useState(false);
 
   // ==========================================
   // FETCH USERS
@@ -102,20 +73,17 @@ export default function ManageUsersPage() {
       const result = await getAllUsers();
 
       if (!result.success) {
-        throw new Error(
-          result.message || "Failed to load users."
-        );
+        throw new Error(result.message || "Failed to load users.");
       }
 
       const formattedUsers: DisplayUser[] = result.data
         .filter(
-          (user) =>
-            typeof user._id === "string" &&
-            user._id.length > 0
+          (user): user is ApiUser & { _id: string } =>
+            typeof user._id === "string" && user._id.length > 0
         )
         .map((user) => ({
           ...user,
-          _id: user._id as string,
+          _id: user._id,
         }));
 
       setUsers(formattedUsers);
@@ -135,7 +103,17 @@ export default function ManageUsersPage() {
   // ==========================================
 
   useEffect(() => {
-    void fetchUsers();
+    let isActive = true;
+
+    void Promise.resolve().then(() => {
+      if (isActive) {
+        void fetchUsers();
+      }
+    });
+
+    return () => {
+      isActive = false;
+    };
   }, [fetchUsers]);
 
   // ==========================================
@@ -151,8 +129,7 @@ export default function ManageUsersPage() {
         (user.email || "").toLowerCase().includes(searchTerm);
 
       const matchesRole =
-        roleFilter === "All" ||
-        roleToDisplay(user.role) === roleFilter;
+        roleFilter === "All" || user.role === roleFilter;
 
       return matchesSearch && matchesRole;
     });
@@ -162,12 +139,12 @@ export default function ManageUsersPage() {
   // STATISTICS
   // ==========================================
 
-  const customers = users.filter(
-    (user) => user.role === "renter"
+  const regularUsers = users.filter(
+    (user) => user.role === "user"
   ).length;
 
-  const owners = users.filter(
-    (user) => user.role === "owner"
+  const sellers = users.filter(
+    (user) => user.role === "seller"
   ).length;
 
   const admins = users.filter(
@@ -180,12 +157,10 @@ export default function ManageUsersPage() {
 
   const getRoleStyle = (role: UserRole) => {
     switch (role) {
-      case "Admin":
+      case "admin":
         return "bg-purple-50 text-purple-700";
-
-      case "Owner":
+      case "seller":
         return "bg-orange-50 text-orange-700";
-
       default:
         return "bg-blue-50 text-blue-700";
     }
@@ -193,91 +168,12 @@ export default function ManageUsersPage() {
 
   const getRoleIcon = (role: UserRole) => {
     switch (role) {
-      case "Admin":
+      case "admin":
         return ShieldCheck;
-
-      case "Owner":
+      case "seller":
         return BriefcaseBusiness;
-
       default:
         return UserRound;
-    }
-  };
-
-  // ==========================================
-  // EDIT USER ROLE
-  // ==========================================
-
-  const handleEditRole = (user: DisplayUser) => {
-    if (user.role === "admin") {
-      setError("Administrator roles cannot be changed here.");
-      return;
-    }
-
-    setEditingUser(user);
-    setNewRole(roleToDisplay(user.role));
-
-    setSuccess("");
-    setError("");
-  };
-
-  // ==========================================
-  // UPDATE USER ROLE
-  // ==========================================
-
-  const handleUpdateRole = async () => {
-    if (!editingUser || updating) return;
-
-    if (editingUser.role === "admin") {
-      setError("You cannot change an administrator's role.");
-      setEditingUser(null);
-      return;
-    }
-
-    const updatedRole = displayToRole(newRole);
-
-    if (editingUser.role === updatedRole) {
-      setEditingUser(null);
-      return;
-    }
-
-    try {
-      setUpdating(true);
-      setError("");
-      setSuccess("");
-
-      const result = await updateUserRole(
-        editingUser._id,
-        updatedRole
-      );
-
-      if (!result.success) {
-        throw new Error(
-          result.message || "Failed to update user role."
-        );
-      }
-
-      setUsers((previousUsers) =>
-        previousUsers.map((user) =>
-          user._id === editingUser._id
-            ? { ...user, role: updatedRole }
-            : user
-        )
-      );
-
-      setSuccess(
-        `${editingUser.name}'s role updated successfully.`
-      );
-
-      setEditingUser(null);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to update user role."
-      );
-    } finally {
-      setUpdating(false);
     }
   };
 
@@ -285,9 +181,7 @@ export default function ManageUsersPage() {
   // DATE FORMAT
   // ==========================================
 
-  const formatDate = (
-    date: ApiUser["createdAt"]
-  ) => {
+  const formatDate = (date: ApiUser["createdAt"]) => {
     if (!date) return "Not available";
 
     const parsedDate = new Date(date);
@@ -305,7 +199,6 @@ export default function ManageUsersPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-
       {/* PAGE HEADING */}
 
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -319,7 +212,7 @@ export default function ManageUsersPage() {
           </h1>
 
           <p className="mt-2 text-sm text-[#9b8a7e]">
-            View and manage all registered Rentora users.
+            View and manage all registered Bechedaw users.
           </p>
         </div>
 
@@ -328,14 +221,6 @@ export default function ManageUsersPage() {
           User Management
         </div>
       </section>
-
-      {/* SUCCESS MESSAGE */}
-
-      {success && (
-        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-          {success}
-        </div>
-      )}
 
       {/* ERROR MESSAGE */}
 
@@ -364,14 +249,14 @@ export default function ManageUsersPage() {
             color: "bg-blue-50 text-blue-600",
           },
           {
-            title: "Customers",
-            value: customers,
+            title: "Regular Users",
+            value: regularUsers,
             icon: UserRound,
             color: "bg-green-50 text-green-600",
           },
           {
-            title: "Equipment Owners",
-            value: owners,
+            title: "Sellers",
+            value: sellers,
             icon: BriefcaseBusiness,
             color: "bg-orange-50 text-orange-600",
           },
@@ -412,7 +297,6 @@ export default function ManageUsersPage() {
       {/* USER MANAGEMENT TABLE */}
 
       <section className="overflow-hidden rounded-2xl border border-[#eee4da] bg-white">
-
         {/* SEARCH AND FILTER */}
 
         <div className="flex flex-col gap-4 border-b border-[#eee4da] p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -422,12 +306,11 @@ export default function ManageUsersPage() {
             </h2>
 
             <p className="mt-1 text-sm text-[#9b8a7e]">
-              Manage customer, owner and admin accounts.
+              View regular users, sellers and administrators.
             </p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-
             {/* SEARCH */}
 
             <div className="flex items-center gap-2 rounded-xl border border-[#eee4da] px-3 py-2.5">
@@ -436,9 +319,7 @@ export default function ManageUsersPage() {
               <input
                 type="search"
                 value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
+                onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search users..."
                 className="w-full bg-transparent text-sm outline-none sm:w-48"
               />
@@ -452,14 +333,14 @@ export default function ManageUsersPage() {
               <select
                 value={roleFilter}
                 onChange={(event) =>
-                  setRoleFilter(event.target.value)
+                  setRoleFilter(event.target.value as RoleFilter)
                 }
                 className="bg-transparent py-2.5 text-sm text-[#6b5a50] outline-none"
               >
                 <option value="All">All Roles</option>
-                <option value="Customer">Customer</option>
-                <option value="Owner">Owner</option>
-                <option value="Admin">Admin</option>
+                <option value="user">User</option>
+                <option value="seller">Seller</option>
+                <option value="admin">Admin</option>
               </select>
             </div>
 
@@ -483,8 +364,7 @@ export default function ManageUsersPage() {
         {/* TABLE */}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
-
+          <table className="w-full min-w-[750px] text-left">
             <thead className="bg-[#faf7f2] text-xs tracking-wider text-[#9b8a7e] uppercase">
               <tr>
                 <th className="px-5 py-4">User</th>
@@ -510,8 +390,7 @@ export default function ManageUsersPage() {
                 </tr>
               ) : filteredUsers.length > 0 ? (
                 filteredUsers.map((user) => {
-                  const displayRole = roleToDisplay(user.role);
-                  const RoleIcon = getRoleIcon(displayRole);
+                  const RoleIcon = getRoleIcon(user.role);
 
                   return (
                     <tr
@@ -549,10 +428,10 @@ export default function ManageUsersPage() {
 
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${getRoleStyle(displayRole)}`}
+                          className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${getRoleStyle(user.role)}`}
                         >
                           <RoleIcon size={14} />
-                          {displayRole}
+                          {roleToDisplay(user.role)}
                         </span>
                       </td>
 
@@ -561,37 +440,16 @@ export default function ManageUsersPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-2">
-
-                          {/* VIEW */}
-
+                        <div className="flex items-center justify-end">
                           <button
                             type="button"
-                            onClick={() =>
-                              setSelectedUser(user)
-                            }
+                            onClick={() => setSelectedUser(user)}
                             aria-label="View user"
                             title="View user"
                             className="rounded-lg p-2 text-blue-600 transition hover:bg-blue-50"
                           >
                             <Eye size={18} />
                           </button>
-
-                          {/* CHANGE ROLE */}
-
-                          {user.role !== "admin" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleEditRole(user)
-                              }
-                              aria-label="Change user role"
-                              title="Change role"
-                              className="rounded-lg p-2 text-[#9b8a7e] transition hover:bg-[#f5eee7]"
-                            >
-                              <MoreVertical size={18} />
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -605,9 +463,7 @@ export default function ManageUsersPage() {
                     </div>
 
                     <h3 className="mt-4 font-bold text-[#442719]">
-                      {error
-                        ? "Unable to Load Users"
-                        : "No Users Found"}
+                      {error ? "Unable to Load Users" : "No Users Found"}
                     </h3>
 
                     <p className="mt-2 text-sm text-[#9b8a7e]">
@@ -645,9 +501,9 @@ export default function ManageUsersPage() {
           </h3>
 
           <p className="mt-1 text-sm leading-6 text-purple-800/80">
-            Only authorized administrators should be able to manage
-            user accounts and permissions. Existing administrator
-            roles cannot be changed from this page.
+            User roles are managed through the appropriate account
+            approval workflows. Seller access is granted after an
+            administrator approves a seller application.
           </p>
         </div>
       </section>
@@ -699,9 +555,7 @@ export default function ManageUsersPage() {
               </h3>
 
               <span
-                className={`mt-2 rounded-full px-3 py-1 text-xs font-semibold ${getRoleStyle(
-                  roleToDisplay(selectedUser.role)
-                )}`}
+                className={`mt-2 rounded-full px-3 py-1 text-xs font-semibold ${getRoleStyle(selectedUser.role)}`}
               >
                 {roleToDisplay(selectedUser.role)}
               </span>
@@ -742,107 +596,6 @@ export default function ManageUsersPage() {
                   </p>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CHANGE ROLE MODAL */}
-
-      {editingUser && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => !updating && setEditingUser(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-[#442719]">
-                Change User Role
-              </h2>
-
-              <button
-                type="button"
-                onClick={() => setEditingUser(null)}
-                disabled={updating}
-                aria-label="Close modal"
-                className="rounded-lg p-2 text-[#9b8a7e] hover:bg-[#faf7f2] disabled:opacity-50"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <p className="mt-4 text-sm text-[#9b8a7e]">
-              Update the account role for:
-            </p>
-
-            <div className="mt-2 rounded-xl bg-[#faf7f2] p-4">
-              <p className="font-semibold text-[#442719]">
-                {editingUser.name}
-              </p>
-
-              <p className="mt-1 text-xs text-[#9b8a7e]">
-                {editingUser.email}
-              </p>
-            </div>
-
-            {/* SELECT NEW ROLE */}
-
-            <label
-              htmlFor="user-role"
-              className="mt-5 block text-sm font-semibold text-[#442719]"
-            >
-              Select New Role
-            </label>
-
-            <select
-              id="user-role"
-              value={newRole}
-              onChange={(event) =>
-                setNewRole(event.target.value as UserRole)
-              }
-              disabled={updating}
-              className="mt-2 w-full rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm outline-none focus:border-[#ea580c]"
-            >
-              <option value="Customer">Customer</option>
-              <option value="Owner">Owner</option>
-              <option value="Admin">Admin</option>
-            </select>
-
-            {/* ACTION BUTTONS */}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setEditingUser(null)}
-                disabled={updating}
-                className="rounded-xl border border-[#eee4da] px-4 py-2.5 text-sm font-semibold text-[#6b5a50] hover:bg-[#faf7f2] disabled:opacity-50"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleUpdateRole()}
-                disabled={
-                  updating ||
-                  newRole === roleToDisplay(editingUser.role)
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-[#ea580c] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#c94b08] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {updating ? (
-                  <Loader2
-                    size={17}
-                    className="animate-spin"
-                  />
-                ) : (
-                  <Save size={17} />
-                )}
-
-                {updating ? "Updating..." : "Save Changes"}
-              </button>
             </div>
           </div>
         </div>

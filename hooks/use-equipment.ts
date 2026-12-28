@@ -2,166 +2,133 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+
 import {
-  getAllEquipment,
-  getFeaturedEquipment,
-  type Equipment,
-  type EquipmentFilters,
-} from "@/services/equipment.service";
+  getAllListings,
+  getFeaturedListings,
+  type Listing,
+  type ListingFilters,
+  type ListingPagination,
+} from "@/services/listing.service";
 
 // ==========================================
-// ALL EQUIPMENT HOOK
+// ALL LISTINGS HOOK
 // ==========================================
 
-export function useEquipment(filters: EquipmentFilters = {}) {
+export function useListings(filters: ListingFilters = {}) {
   const search = filters.search ?? "";
-  const category = filters.category ?? "";
+  const categoryId = filters.categoryId ?? "";
   const location = filters.location ?? "";
-  const rentalType = filters.rentalType;
+  const condition = filters.condition;
   const minPrice = filters.minPrice;
   const maxPrice = filters.maxPrice;
-  const available = filters.available;
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 10;
   const sort = filters.sort ?? "newest";
 
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [pagination, setPagination] =
+    useState<ListingPagination | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchEquipment = useCallback(async () => {
+  const fetchListings = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const result = await getAllEquipment({
+      const result = await getAllListings({
         search,
-        category,
+        categoryId,
         location,
-        rentalType,
+        condition,
         minPrice,
         maxPrice,
-        available,
+        page,
+        limit,
         sort,
       });
 
       if (!result.success) {
-        throw new Error(result.message || "Failed to fetch equipment");
+        throw new Error(result.message || "Failed to fetch listings");
       }
 
-      setEquipment(result.data);
+      setListings(result.data);
+      setPagination(result.pagination);
     } catch (error: unknown) {
       setError(
         error instanceof Error
           ? error.message
-          : "Failed to fetch equipment"
+          : "Failed to fetch listings"
       );
     } finally {
       setLoading(false);
     }
   }, [
     search,
-    category,
+    categoryId,
     location,
-    rentalType,
+    condition,
     minPrice,
     maxPrice,
-    available,
+    page,
+    limit,
     sort,
   ]);
 
   useEffect(() => {
     let isActive = true;
 
-    const loadEquipment = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const result = await getAllEquipment({
-          search,
-          category,
-          location,
-          rentalType,
-          minPrice,
-          maxPrice,
-          available,
-          sort,
-        });
-
-        if (!isActive) return;
-
-        if (!result.success) {
-          throw new Error(result.message || "Failed to fetch equipment");
-        }
-
-        setEquipment(result.data);
-      } catch (error: unknown) {
-        if (!isActive) return;
-
-        setError(
-          error instanceof Error
-            ? error.message
-            : "Failed to fetch equipment"
-        );
-      } finally {
-        if (isActive) {
-          setLoading(false);
-        }
+    void Promise.resolve().then(() => {
+      if (isActive) {
+        void fetchListings();
       }
-    };
-
-    void loadEquipment();
+    });
 
     return () => {
       isActive = false;
     };
-  }, [
-    search,
-    category,
-    location,
-    rentalType,
-    minPrice,
-    maxPrice,
-    available,
-    sort,
-  ]);
+  }, [fetchListings]);
 
   return {
-    equipment,
+    listings,
+    pagination,
     loading,
     error,
-    refetch: fetchEquipment,
+    refetch: fetchListings,
   };
 }
 
 // ==========================================
-// FEATURED EQUIPMENT HOOK
-// FETCH ONLY 6 APPROVED EQUIPMENT
+// FEATURED LISTINGS HOOK
+// FETCH MAXIMUM 6 FEATURED LISTINGS
 // ==========================================
 
-export function useFeaturedEquipment() {
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
+export function useFeaturedListings() {
+  const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchFeaturedEquipment = useCallback(async () => {
+  const fetchFeaturedListings = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const result = await getFeaturedEquipment();
+      const result = await getFeaturedListings();
 
       if (!result.success) {
         throw new Error(
-          result.message || "Failed to fetch featured equipment"
+          result.message || "Failed to fetch featured listings"
         );
       }
 
-      setEquipment(result.data);
+      setListings(result.data.slice(0, 6));
     } catch (error: unknown) {
       setError(
         error instanceof Error
           ? error.message
-          : "Failed to fetch featured equipment"
+          : "Failed to fetch featured listings"
       );
     } finally {
       setLoading(false);
@@ -169,13 +136,23 @@ export function useFeaturedEquipment() {
   }, []);
 
   useEffect(() => {
-    void fetchFeaturedEquipment();
-  }, [fetchFeaturedEquipment]);
+    let isActive = true;
+
+    void Promise.resolve().then(() => {
+      if (isActive) {
+        void fetchFeaturedListings();
+      }
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, [fetchFeaturedListings]);
 
   return {
-    equipment,
+    listings,
     loading,
     error,
-    refetch: fetchFeaturedEquipment,
+    refetch: fetchFeaturedListings,
   };
 }

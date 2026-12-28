@@ -10,10 +10,7 @@ import ReviewsSection from "@/components/home/ReviewsSection";
 import OwnerCTA from "@/components/home/OwnerCTA";
 
 import { useCategories } from "@/hooks/use-categories";
-import {
-  useEquipment,
-  useFeaturedEquipment,
-} from "@/hooks/use-equipment";
+import { useFeaturedListings } from "@/hooks/use-listings";
 
 export default function HomePage() {
   const {
@@ -22,13 +19,11 @@ export default function HomePage() {
     error: categoriesError,
   } = useCategories();
 
-  // All equipment hook remains available for other requirements.
-  // Categories and Featured Equipment use separate data fetching.
   const {
-    equipment: featuredEquipment,
-    loading: equipmentLoading,
-    error: equipmentError,
-  } = useFeaturedEquipment();
+    listings: featuredListings,
+    loading: listingsLoading,
+    error: listingsError,
+  } = useFeaturedListings();
 
   return (
     <>
@@ -64,12 +59,12 @@ export default function HomePage() {
         <CategoriesSection categories={categories} />
       )}
 
-      {/* Featured Equipment Section */}
-      {equipmentLoading ? (
+      {/* Featured Listings Section */}
+      {listingsLoading ? (
         <section className="bg-[#faf7f2] px-5 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">
             <h2 className="mb-8 text-2xl font-extrabold text-[#442719] sm:text-3xl">
-              Featured Equipment
+              Featured Listings
             </h2>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -82,21 +77,20 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-      ) : equipmentError ? (
+      ) : listingsError ? (
         <section className="bg-[#faf7f2] px-5 py-10 text-center">
           <p className="text-sm text-red-600">
-            Failed to load equipment: {equipmentError}
+            Failed to load listings: {listingsError}
           </p>
         </section>
       ) : (
-        <FeaturedEquipment equipment={featuredEquipment} />
+        <FeaturedEquipment listings={featuredListings} />
       )}
 
       <HowItWorks />
 
       <BenefitsSection />
 
-      {/* Reviews - API will be connected later */}
       <ReviewsSection reviews={[]} />
 
       <OwnerCTA />

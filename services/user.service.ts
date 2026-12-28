@@ -1,12 +1,14 @@
 
 import { apiRequest } from "@/lib/api";
 
+export type UserRole = "user" | "seller" | "admin";
+
 export interface User {
   _id?: string;
   name: string;
   email: string;
   image?: string;
-  role: "renter" | "owner" | "admin";
+  role: UserRole;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -18,9 +20,7 @@ interface ApiResponse<T> {
 }
 
 // Get logged-in user's profile
-export const getMyProfile = async (): Promise<
-  ApiResponse<User>
-> => {
+export const getMyProfile = async (): Promise<ApiResponse<User>> => {
   return apiRequest<ApiResponse<User>>("/api/users", {
     requiresAuth: true,
   });

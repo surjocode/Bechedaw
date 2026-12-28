@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import Image from "next/image";
 import {
   Package,
   Search,
@@ -23,51 +24,56 @@ import {
   Tag,
   UserRound,
   RotateCcw,
+  Star,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import {
-  getAllAdminEquipment,
-  updateEquipmentStatus,
-  updateAdminEquipment,
-  deleteAdminEquipment,
+  getAllAdminListings,
+  updateAdminListingStatus,
+  updateAdminListing,
+  deleteAdminListing,
 } from "@/services/admin.service";
 
-import type { Equipment } from "@/services/equipment.service";
-import { toast } from "sonner";
+import type {
+  Listing,
+  ListingCondition,
+  ListingStatus,
+} from "@/services/listing.service";
 
 // ==========================================
 // TYPES
 // ==========================================
 
-type EquipmentStatus = "pending" | "approved" | "rejected";
-
-type EquipmentFormData = {
-  name: string;
+type ListingFormData = {
+  title: string;
   description: string;
-  category: string;
-  rentalType: "daily" | "weekly" | "monthly";
-  pricePerDay: number;
-  availableQuantity: number;
-  condition: string;
-  brand: string;
-  model: string;
+  images: string;
+  price: number;
+  categoryId: string;
+  condition: ListingCondition;
   location: string;
-  termsAndConditions: string;
+  isFeatured: boolean;
 };
 
-const emptyForm: EquipmentFormData = {
-  name: "",
+const emptyForm: ListingFormData = {
+  title: "",
   description: "",
-  category: "",
-  rentalType: "daily",
-  pricePerDay: 0,
-  availableQuantity: 1,
-  condition: "",
-  brand: "",
-  model: "",
+  images: "",
+  price: 0,
+  categoryId: "",
+  condition: "used",
   location: "",
-  termsAndConditions: "",
+  isFeatured: false,
 };
+
+const LISTING_STATUSES: ListingStatus[] = [
+  "pending",
+  "approved",
+  "rejected",
+  "sold",
+  "active",
+];
 
 // ==========================================
 // HELPERS
@@ -76,44 +82,49 @@ const emptyForm: EquipmentFormData = {
 const formatPrice = (price: number) =>
   `৳${price.toLocaleString("en-BD")}`;
 
-const getRentalLabel = (type: Equipment["rentalType"]) => {
-  if (type === "weekly") return "week";
-  if (type === "monthly") return "month";
-  return "day";
-};
-
-const getStatusStyle = (status: EquipmentStatus) => {
+const getStatusStyle = (status: ListingStatus) => {
   switch (status) {
     case "approved":
+    case "active":
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
 
     case "rejected":
       return "bg-red-50 text-red-700 border-red-200";
+
+    case "sold":
+      return "bg-blue-50 text-blue-700 border-blue-200";
 
     default:
       return "bg-amber-50 text-amber-700 border-amber-200";
   }
 };
 
-const getStatusIcon = (status: EquipmentStatus) => {
+const getStatusIcon = (status: ListingStatus) => {
   switch (status) {
     case "approved":
+    case "active":
       return CheckCircle;
 
     case "rejected":
       return XCircle;
+
+    case "sold":
+      return Package;
 
     default:
       return Clock;
   }
 };
 
+const formatStatus = (status: ListingStatus) =>
+  status.charAt(0).toUpperCase() + status.slice(1);
+
 // ==========================================
 // COMPONENT
 // ==========================================
 
-export default function ManageEquipmentPage() {
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
+export default function ManageListingsPage() {
+  const [listings, setListings] = useState<Listing[]>([]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -123,32 +134,32 @@ export default function ManageEquipmentPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const [editingEquipment, setEditingEquipment] =
-    useState<Equipment | null>(null);
+  const [editingListing, setEditingListing] =
+    useState<Listing | null>(null);
 
   const [editForm, setEditForm] =
-    useState<EquipmentFormData>(emptyForm);
+    useState<ListingFormData>(emptyForm);
 
   const [saving, setSaving] = useState(false);
 
   // ==========================================
-  // FETCH EQUIPMENT
+  // FETCH LISTINGS
   // ==========================================
 
-  const fetchEquipment = useCallback(async () => {
+  const fetchListings = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await getAllAdminEquipment();
+      const response = await getAllAdminListings();
 
       if (!response.success) {
         throw new Error(
-          response.message || "Failed to load equipment."
+          response.message || "Failed to load listings."
         );
       }
 
-      setEquipment(response.data);
+      setListings(response.data);
     } catch (err: unknown) {
       const message =
         err instanceof Error
@@ -163,8 +174,18 @@ export default function ManageEquipmentPage() {
   }, []);
 
   useEffect(() => {
-    void fetchEquipment();
-  }, [fetchEquipment]);
+    let isActive = true;
+
+    void Promise.resolve().then(() => {
+      if (isActive) {
+        void fetchListings();
+      }
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, [fetchListings]);
 
   // ==========================================
   // STATISTICS
@@ -172,33 +193,40 @@ export default function ManageEquipmentPage() {
 
   const statusCounts = useMemo(
     () => ({
-      pending: equipment.filter(
+      pending: listings.filter(
         (item) => item.status === "pending"
       ).length,
 
-      approved: equipment.filter(
-        (item) => item.status === "approved"
+      approved: listings.filter(
+        (item) =>
+          item.status === "approved" ||
+          item.status === "active"
       ).length,
 
-      rejected: equipment.filter(
+      rejected: listings.filter(
         (item) => item.status === "rejected"
       ).length,
+
+      sold: listings.filter(
+        (item) => item.status === "sold"
+      ).length,
     }),
-    [equipment]
+    [listings]
   );
 
   // ==========================================
   // SEARCH AND FILTER
   // ==========================================
 
-  const filteredEquipment = useMemo(() => {
+  const filteredListings = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
-    return equipment.filter((item) => {
+    return listings.filter((item) => {
       const matchesSearch =
-        item.name.toLowerCase().includes(normalizedSearch) ||
-        item.ownerEmail.toLowerCase().includes(normalizedSearch) ||
-        item.category.toLowerCase().includes(normalizedSearch) ||
+        item.title.toLowerCase().includes(normalizedSearch) ||
+        item.description.toLowerCase().includes(normalizedSearch) ||
+        item.sellerId.toLowerCase().includes(normalizedSearch) ||
+        item.categoryId.toLowerCase().includes(normalizedSearch) ||
         item.location.toLowerCase().includes(normalizedSearch);
 
       const matchesStatus =
@@ -207,7 +235,7 @@ export default function ManageEquipmentPage() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [equipment, search, statusFilter]);
+  }, [listings, search, statusFilter]);
 
   // ==========================================
   // STATUS UPDATE
@@ -215,12 +243,12 @@ export default function ManageEquipmentPage() {
 
   const handleStatusUpdate = async (
     id: string,
-    status: EquipmentStatus
+    status: ListingStatus
   ) => {
     try {
       setUpdatingId(id);
 
-      const response = await updateEquipmentStatus(id, status);
+      const response = await updateAdminListingStatus(id, status);
 
       if (!response.success) {
         throw new Error(
@@ -228,7 +256,7 @@ export default function ManageEquipmentPage() {
         );
       }
 
-      setEquipment((previous) =>
+      setListings((previous) =>
         previous.map((item) =>
           item._id === id
             ? { ...item, status }
@@ -236,11 +264,8 @@ export default function ManageEquipmentPage() {
         )
       );
 
-      const statusLabel =
-        status.charAt(0).toUpperCase() + status.slice(1);
-
       toast.success(
-        `Equipment status changed to ${statusLabel} successfully.`
+        `Listing status changed to ${formatStatus(status)}.`
       );
     } catch (err: unknown) {
       toast.error(
@@ -254,72 +279,90 @@ export default function ManageEquipmentPage() {
   };
 
   // ==========================================
-  // EDIT EQUIPMENT
+  // EDIT LISTING
   // ==========================================
 
-  const handleEditClick = (item: Equipment) => {
-    setEditingEquipment(item);
+  const handleEditClick = (item: Listing) => {
+    setEditingListing(item);
 
     setEditForm({
-      name: item.name,
+      title: item.title,
       description: item.description,
-      category: item.category,
-      rentalType: item.rentalType,
-      pricePerDay: item.pricePerDay,
-      availableQuantity: item.availableQuantity,
+      images: item.images.join("\n"),
+      price: item.price,
+      categoryId: item.categoryId,
       condition: item.condition,
-      brand: item.brand,
-      model: item.model,
       location: item.location,
-      termsAndConditions: item.termsAndConditions,
+      isFeatured: item.isFeatured,
     });
   };
+
+  // ==========================================
+  // UPDATE LISTING
+  // ==========================================
 
   const handleUpdate = async (
     event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    if (!editingEquipment) return;
+    if (!editingListing) return;
+
+    const images = editForm.images
+      .split("\n")
+      .map((image) => image.trim())
+      .filter(Boolean);
 
     if (
-      !editForm.name.trim() ||
-      !editForm.category.trim() ||
+      !editForm.title.trim() ||
+      !editForm.description.trim() ||
+      !editForm.categoryId.trim() ||
       !editForm.location.trim() ||
-      !Number.isFinite(editForm.pricePerDay) ||
-      editForm.pricePerDay <= 0 ||
-      !Number.isInteger(editForm.availableQuantity) ||
-      editForm.availableQuantity < 1
+      !Number.isFinite(editForm.price) ||
+      editForm.price <= 0 ||
+      images.length === 0 ||
+      images.length > 10
     ) {
-      toast.error("Please enter valid equipment information.");
+      toast.error(
+        "Please enter valid listing information. Add 1 to 10 image URLs."
+      );
       return;
     }
 
     try {
       setSaving(true);
 
-      const response = await updateAdminEquipment(
-        editingEquipment._id,
-        editForm
+      const response = await updateAdminListing(
+        editingListing._id,
+        {
+          title: editForm.title.trim(),
+          description: editForm.description.trim(),
+          images,
+          price: editForm.price,
+          categoryId: editForm.categoryId.trim(),
+          condition: editForm.condition,
+          location: editForm.location.trim(),
+          isFeatured: editForm.isFeatured,
+        }
       );
 
       if (!response.success) {
         throw new Error(
-          response.message || "Equipment update failed."
+          response.message || "Listing update failed."
         );
       }
 
-      setEquipment((previous) =>
+      setListings((previous) =>
         previous.map((item) =>
-          item._id === editingEquipment._id
-            ? { ...item, ...editForm }
+          item._id === editingListing._id
+            ? response.data
             : item
         )
       );
 
-      toast.success("Equipment updated successfully.");
+      toast.success("Listing updated successfully.");
 
-      setEditingEquipment(null);
+      setEditingListing(null);
       setEditForm(emptyForm);
     } catch (err: unknown) {
       toast.error(
@@ -333,12 +376,12 @@ export default function ManageEquipmentPage() {
   };
 
   // ==========================================
-  // DELETE EQUIPMENT
+  // DELETE LISTING
   // ==========================================
 
-  const handleDelete = async (item: Equipment) => {
+  const handleDelete = async (item: Listing) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${item.name}"?`
+      `Are you sure you want to delete "${item.title}"?`
     );
 
     if (!confirmed) return;
@@ -346,21 +389,21 @@ export default function ManageEquipmentPage() {
     try {
       setDeletingId(item._id);
 
-      const response = await deleteAdminEquipment(item._id);
+      const response = await deleteAdminListing(item._id);
 
       if (!response.success) {
         throw new Error(
-          response.message || "Equipment deletion failed."
+          response.message || "Listing deletion failed."
         );
       }
 
-      setEquipment((previous) =>
+      setListings((previous) =>
         previous.filter(
-          (equipmentItem) => equipmentItem._id !== item._id
+          (listing) => listing._id !== item._id
         )
       );
 
-      toast.success("Equipment deleted successfully.");
+      toast.success("Listing deleted successfully.");
     } catch (err: unknown) {
       toast.error(
         err instanceof Error
@@ -378,8 +421,8 @@ export default function ManageEquipmentPage() {
 
   const statCards = [
     {
-      title: "Total Equipment",
-      value: equipment.length,
+      title: "Total Listings",
+      value: listings.length,
       description: "All submitted listings",
       icon: Boxes,
       iconStyle: "bg-blue-50 text-blue-600",
@@ -394,9 +437,9 @@ export default function ManageEquipmentPage() {
       borderStyle: "border-amber-100",
     },
     {
-      title: "Approved",
+      title: "Approved / Active",
       value: statusCounts.approved,
-      description: "Available for customers",
+      description: "Visible in marketplace",
       icon: CheckCircle,
       iconStyle: "bg-emerald-50 text-emerald-600",
       borderStyle: "border-emerald-100",
@@ -429,12 +472,12 @@ export default function ManageEquipmentPage() {
             </div>
 
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Manage Equipment
+              Manage Listings
             </h1>
 
             <p className="mt-2 max-w-xl text-sm leading-6 text-orange-100/80">
-              Review owner submissions, manage equipment listings,
-              and control marketplace approval.
+              Review seller submissions, manage marketplace
+              listings, and control listing approval.
             </p>
           </div>
 
@@ -491,11 +534,11 @@ export default function ManageEquipmentPage() {
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <h2 className="text-lg font-bold text-[#442719]">
-              Equipment Listings
+              Marketplace Listings
             </h2>
 
             <p className="mt-1 text-sm text-[#9b8a7e]">
-              Search, filter and manage all equipment submissions.
+              Search, filter and manage all seller submissions.
             </p>
           </div>
 
@@ -510,8 +553,8 @@ export default function ManageEquipmentPage() {
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search equipment..."
-                aria-label="Search equipment"
+                placeholder="Search listings..."
+                aria-label="Search listings"
                 className="w-full bg-transparent py-3 text-sm text-[#442719] outline-none placeholder:text-[#b6a79c] sm:w-48"
               />
             </div>
@@ -526,13 +569,15 @@ export default function ManageEquipmentPage() {
                 onChange={(event) =>
                   setStatusFilter(event.target.value)
                 }
-                aria-label="Filter equipment by status"
+                aria-label="Filter listings by status"
                 className="w-full cursor-pointer bg-transparent py-3 text-sm text-[#6b5a50] outline-none"
               >
                 <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
+                {LISTING_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {formatStatus(status)}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -540,7 +585,7 @@ export default function ManageEquipmentPage() {
 
             <button
               type="button"
-              onClick={() => void fetchEquipment()}
+              onClick={() => void fetchListings()}
               disabled={loading}
               className="flex items-center justify-center gap-2 rounded-xl border border-[#eee4da] bg-white px-4 py-3 text-sm font-semibold text-[#442719] transition hover:border-[#ea580c] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -554,23 +599,23 @@ export default function ManageEquipmentPage() {
         </div>
       </section>
 
-      {/* EQUIPMENT TABLE */}
+      {/* LISTINGS TABLE */}
 
       <section className="overflow-hidden rounded-2xl border border-[#eee4da] bg-white shadow-sm">
 
         <div className="flex flex-col gap-2 border-b border-[#eee4da] px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-bold text-[#442719]">
-              All Equipment
+              All Listings
             </h3>
 
             <p className="mt-1 text-xs text-[#9b8a7e]">
-              Manage equipment details and approval status.
+              Manage listing details and approval status.
             </p>
           </div>
 
           <span className="w-fit rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#ea580c]">
-            {filteredEquipment.length} Listings
+            {filteredListings.length} Listings
           </span>
         </div>
 
@@ -578,11 +623,11 @@ export default function ManageEquipmentPage() {
           <table className="w-full min-w-[1050px] text-left">
             <thead className="bg-[#faf8f5] text-[11px] font-bold uppercase tracking-wider text-[#9b8a7e]">
               <tr>
-                <th className="px-5 py-4">Equipment</th>
-                <th className="px-5 py-4">Owner</th>
+                <th className="px-5 py-4">Listing</th>
+                <th className="px-5 py-4">Seller ID</th>
                 <th className="px-5 py-4">Location</th>
-                <th className="px-5 py-4">Rental Price</th>
-                <th className="px-5 py-4">Quantity</th>
+                <th className="px-5 py-4">Price</th>
+                <th className="px-5 py-4">Condition</th>
                 <th className="px-5 py-4">Status</th>
                 <th className="px-5 py-4 text-right">Actions</th>
               </tr>
@@ -614,7 +659,7 @@ export default function ManageEquipmentPage() {
 
                     <button
                       type="button"
-                      onClick={() => void fetchEquipment()}
+                      onClick={() => void fetchListings()}
                       className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#ea580c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#c94b08]"
                     >
                       <RotateCcw size={15} />
@@ -622,26 +667,27 @@ export default function ManageEquipmentPage() {
                     </button>
                   </td>
                 </tr>
-              ) : filteredEquipment.length > 0 ? (
-                filteredEquipment.map((item) => {
-                  const StatusIcon = getStatusIcon(
-                    item.status as EquipmentStatus
-                  );
+              ) : filteredListings.length > 0 ? (
+                filteredListings.map((item) => {
+                  const StatusIcon = getStatusIcon(item.status);
 
                   return (
                     <tr
                       key={item._id}
                       className="border-t border-[#eee4da] transition hover:bg-[#fdfbf9]"
                     >
-                      {/* EQUIPMENT */}
+                      {/* LISTING */}
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#eee4da] bg-[#fff5ec] text-[#ea580c]">
-                            {item.image ? (
-                              <img
-                                src={item.image}
-                                alt={item.name}
+                            {item.images[0] ? (
+                              <Image
+                                src={item.images[0]}
+                                alt={item.title}
+                                width={48}
+                                height={48}
+                                unoptimized
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -651,18 +697,25 @@ export default function ManageEquipmentPage() {
 
                           <div className="max-w-[200px]">
                             <p className="truncate text-sm font-bold text-[#442719]">
-                              {item.name}
+                              {item.title}
                             </p>
 
                             <p className="mt-1 flex items-center gap-1 text-xs text-[#9b8a7e]">
                               <Tag size={12} />
-                              {item.category}
+                              {item.condition}
                             </p>
+
+                            {item.isFeatured && (
+                              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-amber-600">
+                                <Star size={11} />
+                                Featured
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      {/* OWNER */}
+                      {/* SELLER */}
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
@@ -670,8 +723,8 @@ export default function ManageEquipmentPage() {
                             <UserRound size={15} />
                           </div>
 
-                          <span className="max-w-[170px] truncate text-xs font-medium text-[#6b5a50]">
-                            {item.ownerEmail}
+                          <span className="max-w-[150px] truncate text-xs font-medium text-[#6b5a50]">
+                            {item.sellerId}
                           </span>
                         </div>
                       </td>
@@ -695,35 +748,33 @@ export default function ManageEquipmentPage() {
 
                       <td className="px-5 py-4">
                         <p className="text-sm font-bold text-[#442719]">
-                          {formatPrice(item.pricePerDay)}
-                        </p>
-
-                        <p className="mt-1 text-[11px] text-[#9b8a7e]">
-                          / {getRentalLabel(item.rentalType)}
+                          {formatPrice(item.price)}
                         </p>
                       </td>
 
-                      {/* QUANTITY */}
+                      {/* CONDITION */}
 
                       <td className="px-5 py-4">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#f5f0eb] px-2.5 py-1.5 text-xs font-semibold text-[#6b5a50]">
-                          <Boxes size={13} />
-                          {item.availableQuantity}
+                        <span className="inline-flex rounded-lg bg-[#f5f0eb] px-2.5 py-1.5 text-xs font-semibold capitalize text-[#6b5a50]">
+                          {item.condition}
                         </span>
                       </td>
 
-                      {/* STATUS DROPDOWN */}
+                      {/* STATUS */}
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
                           <StatusIcon
                             size={16}
                             className={
-                              item.status === "approved"
+                              item.status === "approved" ||
+                              item.status === "active"
                                 ? "text-emerald-600"
                                 : item.status === "rejected"
                                   ? "text-red-600"
-                                  : "text-amber-600"
+                                  : item.status === "sold"
+                                    ? "text-blue-600"
+                                    : "text-amber-600"
                             }
                           />
 
@@ -732,47 +783,42 @@ export default function ManageEquipmentPage() {
                             onChange={(event) =>
                               void handleStatusUpdate(
                                 item._id,
-                                event.target.value as EquipmentStatus
+                                event.target.value as ListingStatus
                               )
                             }
                             disabled={updatingId === item._id}
-                            aria-label={`Change ${item.name} status`}
-                            className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-bold outline-none transition focus:ring-2 focus:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-50 ${getStatusStyle(
-                              item.status as EquipmentStatus
-                            )}`}
+                            aria-label={`Change ${item.title} status`}
+                            className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-bold outline-none transition focus:ring-2 focus:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-50 ${getStatusStyle(item.status)}`}
                           >
-                            <option value="pending">Pending</option>
-                            <option value="approved">Approved</option>
-                            <option value="rejected">Rejected</option>
+                            {LISTING_STATUSES.map((status) => (
+                              <option key={status} value={status}>
+                                {formatStatus(status)}
+                              </option>
+                            ))}
                           </select>
                         </div>
                       </td>
 
-                      {/* ACTIONS: UPDATE AND DELETE ONLY */}
+                      {/* ACTIONS */}
 
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-end gap-1.5">
-
-                          {/* UPDATE */}
-
                           <button
                             type="button"
                             onClick={() => handleEditClick(item)}
-                            title="Edit equipment"
-                            aria-label="Edit equipment"
+                            title="Edit listing"
+                            aria-label="Edit listing"
                             className="rounded-lg p-2 text-blue-600 transition hover:bg-blue-50"
                           >
                             <Pencil size={17} />
                           </button>
 
-                          {/* DELETE */}
-
                           <button
                             type="button"
                             disabled={deletingId === item._id}
                             onClick={() => void handleDelete(item)}
-                            title="Delete equipment"
-                            aria-label="Delete equipment"
+                            title="Delete listing"
+                            aria-label="Delete listing"
                             className="rounded-lg p-2 text-red-600 transition hover:bg-red-50 disabled:opacity-40"
                           >
                             {deletingId === item._id ? (
@@ -803,12 +849,12 @@ export default function ManageEquipmentPage() {
                     </div>
 
                     <h3 className="mt-4 font-bold text-[#442719]">
-                      No Equipment Found
+                      No Listings Found
                     </h3>
 
                     <p className="mx-auto mt-2 max-w-sm text-sm text-[#9b8a7e]">
-                      No equipment matches your current search
-                      or selected status filter.
+                      No listings match your current search or
+                      selected status filter.
                     </p>
 
                     {(search || statusFilter !== "all") && (
@@ -836,18 +882,18 @@ export default function ManageEquipmentPage() {
           <p className="text-xs text-[#9b8a7e]">
             Showing{" "}
             <span className="font-bold text-[#442719]">
-              {filteredEquipment.length}
+              {filteredListings.length}
             </span>{" "}
             of{" "}
             <span className="font-bold text-[#442719]">
-              {equipment.length}
+              {listings.length}
             </span>{" "}
-            equipment listings
+            listings
           </p>
 
           <p className="flex items-center gap-1.5 text-xs text-[#9b8a7e]">
             <ShieldCheck size={14} className="text-emerald-600" />
-            Admin equipment management
+            Admin listing management
           </p>
         </div>
       </section>
@@ -862,14 +908,13 @@ export default function ManageEquipmentPage() {
 
           <div>
             <h3 className="font-bold text-emerald-900">
-              Equipment Approval Process
+              Listing Approval Process
             </h3>
 
             <p className="mt-1 text-sm leading-6 text-emerald-800/80">
-              Review equipment information before approving a listing.
-              Only approved equipment should be visible to customers
-              in the public marketplace. Owners cannot approve their
-              own equipment.
+              Review listing information before approving a
+              submission. Only approved or active listings should
+              appear in the public marketplace.
             </p>
           </div>
         </div>
@@ -877,12 +922,15 @@ export default function ManageEquipmentPage() {
 
       {/* EDIT MODAL */}
 
-      {editingEquipment && (
+      {editingListing && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#24160f]/60 p-3 backdrop-blur-sm sm:p-5"
           onClick={(event) => {
-            if (event.target === event.currentTarget && !saving) {
-              setEditingEquipment(null);
+            if (
+              event.target === event.currentTarget &&
+              !saving
+            ) {
+              setEditingListing(null);
             }
           }}
         >
@@ -894,21 +942,21 @@ export default function ManageEquipmentPage() {
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-orange-200">
                   <Pencil size={13} />
-                  Equipment Management
+                  Listing Management
                 </div>
 
                 <h2 className="mt-2 text-xl font-bold">
-                  Update Equipment
+                  Update Listing
                 </h2>
 
                 <p className="mt-1 text-xs text-orange-100/80">
-                  Edit listing information and rental details.
+                  Edit listing information and marketplace details.
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => setEditingEquipment(null)}
+                onClick={() => setEditingListing(null)}
                 disabled={saving}
                 aria-label="Close edit form"
                 className="rounded-xl bg-white/10 p-2.5 text-white transition hover:bg-white/20 disabled:opacity-40"
@@ -925,82 +973,53 @@ export default function ManageEquipmentPage() {
             >
               <div className="grid gap-4 sm:grid-cols-2">
 
-                {/* NAME */}
+                {/* TITLE */}
 
-                <div>
+                <div className="sm:col-span-2">
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Equipment Name *
+                    Listing Title *
                   </label>
 
                   <input
                     required
-                    value={editForm.name}
+                    value={editForm.title}
                     onChange={(event) =>
                       setEditForm({
                         ...editForm,
-                        name: event.target.value,
+                        title: event.target.value,
                       })
                     }
-                    placeholder="Enter equipment name"
+                    placeholder="Enter listing title"
                     className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
                   />
                 </div>
 
-                {/* CATEGORY */}
+                {/* CATEGORY ID */}
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Category *
+                    Category ID *
                   </label>
 
                   <input
                     required
-                    value={editForm.category}
+                    value={editForm.categoryId}
                     onChange={(event) =>
                       setEditForm({
                         ...editForm,
-                        category: event.target.value,
+                        categoryId: event.target.value,
                       })
                     }
-                    placeholder="Enter category"
+                    placeholder="Enter MongoDB category ID"
                     className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
                   />
-                </div>
-
-                {/* RENTAL TYPE */}
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Rental Type *
-                  </label>
-
-                  <select
-                    value={editForm.rentalType}
-                    onChange={(event) =>
-                      setEditForm({
-                        ...editForm,
-                        rentalType: event.target.value as EquipmentFormData["rentalType"],
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c]"
-                  >
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
                 </div>
 
                 {/* PRICE */}
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Price Per{" "}
-                    {editForm.rentalType === "daily"
-                      ? "Day"
-                      : editForm.rentalType === "weekly"
-                        ? "Week"
-                        : "Month"}{" "}
-                    (৳) *
+                    Price (৳) *
                   </label>
 
                   <input
@@ -1008,34 +1027,11 @@ export default function ManageEquipmentPage() {
                     type="number"
                     min="1"
                     step="0.01"
-                    value={editForm.pricePerDay}
+                    value={editForm.price}
                     onChange={(event) =>
                       setEditForm({
                         ...editForm,
-                        pricePerDay: Number(event.target.value),
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
-                  />
-                </div>
-
-                {/* QUANTITY */}
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Available Quantity *
-                  </label>
-
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={editForm.availableQuantity}
-                    onChange={(event) =>
-                      setEditForm({
-                        ...editForm,
-                        availableQuantity: Number(event.target.value),
+                        price: Number(event.target.value),
                       })
                     }
                     className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
@@ -1046,65 +1042,30 @@ export default function ManageEquipmentPage() {
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Condition
+                    Condition *
                   </label>
 
-                  <input
+                  <select
+                    required
                     value={editForm.condition}
                     onChange={(event) =>
                       setEditForm({
                         ...editForm,
-                        condition: event.target.value,
+                        condition: event.target.value as ListingCondition,
                       })
                     }
-                    placeholder="e.g. Excellent"
-                    className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
-                  />
-                </div>
-
-                {/* BRAND */}
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Brand
-                  </label>
-
-                  <input
-                    value={editForm.brand}
-                    onChange={(event) =>
-                      setEditForm({
-                        ...editForm,
-                        brand: event.target.value,
-                      })
-                    }
-                    placeholder="Enter brand"
-                    className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
-                  />
-                </div>
-
-                {/* MODEL */}
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Model
-                  </label>
-
-                  <input
-                    value={editForm.model}
-                    onChange={(event) =>
-                      setEditForm({
-                        ...editForm,
-                        model: event.target.value,
-                      })
-                    }
-                    placeholder="Enter model"
-                    className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
-                  />
+                    className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c]"
+                  >
+                    <option value="new">New</option>
+                    <option value="like-new">Like New</option>
+                    <option value="used">Used</option>
+                    <option value="refurbished">Refurbished</option>
+                  </select>
                 </div>
 
                 {/* LOCATION */}
 
-                <div className="sm:col-span-2">
+                <div>
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
                     Location *
                   </label>
@@ -1124,7 +1085,7 @@ export default function ManageEquipmentPage() {
                           location: event.target.value,
                         })
                       }
-                      placeholder="Enter equipment location"
+                      placeholder="Enter listing location"
                       className="w-full rounded-xl border border-[#eee4da] bg-[#fdfbf9] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
                     />
                   </div>
@@ -1134,10 +1095,11 @@ export default function ManageEquipmentPage() {
 
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Description
+                    Description *
                   </label>
 
                   <textarea
+                    required
                     rows={4}
                     value={editForm.description}
                     onChange={(event) =>
@@ -1146,30 +1108,64 @@ export default function ManageEquipmentPage() {
                         description: event.target.value,
                       })
                     }
-                    placeholder="Write equipment description..."
+                    placeholder="Write listing description..."
                     className="w-full resize-y rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
                   />
                 </div>
 
-                {/* TERMS */}
+                {/* IMAGE URLS */}
 
                 <div className="sm:col-span-2">
                   <label className="mb-2 block text-sm font-semibold text-[#442719]">
-                    Terms and Conditions
+                    Image URLs *
                   </label>
 
                   <textarea
-                    rows={3}
-                    value={editForm.termsAndConditions}
+                    required
+                    rows={4}
+                    value={editForm.images}
                     onChange={(event) =>
                       setEditForm({
                         ...editForm,
-                        termsAndConditions: event.target.value,
+                        images: event.target.value,
                       })
                     }
-                    placeholder="Enter rental terms and conditions..."
+                    placeholder="Enter one image URL per line"
                     className="w-full resize-y rounded-xl border border-[#eee4da] bg-[#fdfbf9] px-4 py-3 text-sm outline-none transition focus:border-[#ea580c] focus:bg-white"
                   />
+
+                  <p className="mt-1 text-xs text-[#9b8a7e]">
+                    Add 1 to 10 image URLs, one URL per line.
+                  </p>
+                </div>
+
+                {/* FEATURED */}
+
+                <div className="sm:col-span-2">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#eee4da] bg-[#fdfbf9] p-4">
+                    <input
+                      type="checkbox"
+                      checked={editForm.isFeatured}
+                      onChange={(event) =>
+                        setEditForm({
+                          ...editForm,
+                          isFeatured: event.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-[#ea580c]"
+                    />
+
+                    <span>
+                      <span className="flex items-center gap-2 text-sm font-semibold text-[#442719]">
+                        <Star size={15} className="text-amber-500" />
+                        Featured Listing
+                      </span>
+
+                      <span className="mt-1 block text-xs text-[#9b8a7e]">
+                        Show this listing in the featured section.
+                      </span>
+                    </span>
+                  </label>
                 </div>
               </div>
 
@@ -1178,7 +1174,7 @@ export default function ManageEquipmentPage() {
               <div className="flex flex-col-reverse gap-3 border-t border-[#eee4da] pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setEditingEquipment(null)}
+                  onClick={() => setEditingListing(null)}
                   disabled={saving}
                   className="rounded-xl border border-[#eee4da] px-5 py-3 text-sm font-semibold text-[#6b5a50] transition hover:bg-[#faf7f2] disabled:opacity-50"
                 >

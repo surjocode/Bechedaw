@@ -1,7 +1,7 @@
 
 import { apiRequest } from "@/lib/api";
 import type { User } from "@/services/user.service";
-import type { Equipment } from "@/services/equipment.service";
+import type { Listing } from "@/services/listing.service";
 
 // ==========================================
 // API RESPONSE
@@ -22,7 +22,7 @@ export interface AdminStats {
 }
 
 // ==========================================
-// ADMIN RENTAL TYPES
+// ADMIN RENTAL TYPES (LEGACY)
 // ==========================================
 
 export type AdminRentalType = "daily" | "weekly" | "monthly";
@@ -43,31 +43,42 @@ export interface AdminRental {
   _id: string;
   equipmentId: string;
   equipmentName: string;
-
   customerEmail: string;
   ownerEmail: string;
-
   startDate: string;
   endDate: string;
-
   rentalType: AdminRentalType;
   rentalDays: number;
   periodCount: number;
-
   quantity: number;
   unitPrice: number;
   totalAmount: number;
-
   phone: string;
   address: string;
   notes: string;
-
   paymentStatus: AdminPaymentStatus;
   bookingStatus: AdminBookingStatus;
-
   createdAt: string;
   updatedAt: string;
 }
+
+// ==========================================
+// ADMIN LISTING TYPES
+// ==========================================
+
+export type AdminListingUpdateData = Partial<
+  Pick<
+    Listing,
+    | "title"
+    | "description"
+    | "images"
+    | "price"
+    | "categoryId"
+    | "condition"
+    | "location"
+    | "isFeatured"
+  >
+>;
 
 // ==========================================
 // GET ALL USERS
@@ -85,7 +96,7 @@ export const getAllUsers = async (): Promise<ApiResponse<User[]>> => {
 
 export const updateUserRole = async (
   id: string,
-  role: "renter" | "owner" | "admin"
+  role: "user" | "seller" | "admin"
 ): Promise<ApiResponse<User>> => {
   return apiRequest<ApiResponse<User>>(`/api/admin/users/${id}/role`, {
     method: "PATCH",
@@ -95,28 +106,27 @@ export const updateUserRole = async (
 };
 
 // ==========================================
-// GET ALL EQUIPMENT
+// GET ALL ADMIN LISTINGS
 // ==========================================
 
-export const getAllAdminEquipment = async (): Promise<
-  ApiResponse<Equipment[]>
+export const getAllAdminListings = async (): Promise<
+  ApiResponse<Listing[]>
 > => {
-  return apiRequest<ApiResponse<Equipment[]>>("/api/admin/equipment", {
+  return apiRequest<ApiResponse<Listing[]>>("/api/admin/listings", {
     requiresAuth: true,
   });
 };
 
-
 // ==========================================
-// UPDATE EQUIPMENT STATUS
+// UPDATE LISTING STATUS
 // ==========================================
 
-export const updateEquipmentStatus = async (
+export const updateAdminListingStatus = async (
   id: string,
-  status: "pending" | "approved" | "rejected"
-): Promise<ApiResponse<Equipment>> => {
-  return apiRequest<ApiResponse<Equipment>>(
-    `/api/admin/equipment/${id}/status`,
+  status: Listing["status"]
+): Promise<ApiResponse<Listing>> => {
+  return apiRequest<ApiResponse<Listing>>(
+    `/api/admin/listings/${id}/status`,
     {
       method: "PATCH",
       requiresAuth: true,
@@ -125,34 +135,33 @@ export const updateEquipmentStatus = async (
   );
 };
 
-
 // ==========================================
-// UPDATE EQUIPMENT
+// UPDATE ADMIN LISTING
 // ==========================================
 
-export const updateAdminEquipment = async (
+export const updateAdminListing = async (
   id: string,
-  equipmentData: Partial<Equipment>
-): Promise<ApiResponse<Equipment>> => {
-  return apiRequest<ApiResponse<Equipment>>(
-    `/api/admin/equipment/${id}`,
+  listingData: AdminListingUpdateData
+): Promise<ApiResponse<Listing>> => {
+  return apiRequest<ApiResponse<Listing>>(
+    `/api/admin/listings/${id}`,
     {
       method: "PATCH",
       requiresAuth: true,
-      body: JSON.stringify(equipmentData),
+      body: JSON.stringify(listingData),
     }
   );
 };
 
 // ==========================================
-// DELETE EQUIPMENT
+// DELETE ADMIN LISTING
 // ==========================================
 
-export const deleteAdminEquipment = async (
+export const deleteAdminListing = async (
   id: string
 ): Promise<ApiResponse<null>> => {
   return apiRequest<ApiResponse<null>>(
-    `/api/admin/equipment/${id}`,
+    `/api/admin/listings/${id}`,
     {
       method: "DELETE",
       requiresAuth: true,
@@ -173,7 +182,7 @@ export const getAdminStats = async (): Promise<
 };
 
 // ==========================================
-// GET ALL RENTALS (ADMIN ONLY)
+// GET ALL ADMIN RENTALS (LEGACY)
 // ==========================================
 
 export const getAllAdminRentals = async (): Promise<

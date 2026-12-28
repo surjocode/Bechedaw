@@ -18,7 +18,6 @@ import {
 import { toast } from "sonner";
 
 import { useFavorites } from "@/hooks/use-favorites";
-import type { Equipment } from "@/services/equipment.service";
 
 export default function FavoritesPage() {
   const {
@@ -39,32 +38,26 @@ export default function FavoritesPage() {
 
     return favorites.filter((item) =>
       [
-        item.name,
-        item.category,
+        item.title,
         item.location,
         item.description,
+        item.condition,
       ].some((value) => value?.toLowerCase().includes(term))
     );
   }, [favorites, search]);
 
-  const getImageUrl = (item: Equipment) => {
-    const imageItem = item as Equipment & { imageUrl?: string };
-
-    return imageItem.image || imageItem.imageUrl || "";
-  };
-
-  const handleRemove = async (equipmentId: string) => {
+  const handleRemove = async (listingId: string) => {
     try {
-      setRemovingId(equipmentId);
+      setRemovingId(listingId);
 
-      await removeFromFavorites(equipmentId);
+      await removeFromFavorites(listingId);
 
-      toast.success("Removed from favorites");
+      toast.success("Removed from wishlist.");
     } catch (error: unknown) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Failed to remove favorite"
+          : "Failed to remove listing."
       );
     } finally {
       setRemovingId(null);
@@ -73,7 +66,6 @@ export default function FavoritesPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8">
-      {/* Heading */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -81,11 +73,11 @@ export default function FavoritesPage() {
           </p>
 
           <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
-            My Favorites
+            My Wishlist
           </h1>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            Keep your favorite equipment in one place.
+            Keep your favorite listings in one place.
           </p>
         </div>
 
@@ -94,7 +86,7 @@ export default function FavoritesPage() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
         >
           <ShoppingBag size={18} />
-          Explore Equipment
+          Explore Listings
         </Link>
       </section>
 
@@ -107,7 +99,7 @@ export default function FavoritesPage() {
 
           <div>
             <p className="text-sm text-muted-foreground">
-              Saved Equipment
+              Saved Listings
             </p>
 
             <h2 className="text-2xl font-bold text-foreground">
@@ -121,11 +113,11 @@ export default function FavoritesPage() {
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-bold text-foreground">
-            Saved Equipment
+            Saved Listings
           </h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Your personal equipment wishlist.
+            Your personal marketplace wishlist.
           </p>
         </div>
 
@@ -136,7 +128,7 @@ export default function FavoritesPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search favorites..."
+            placeholder="Search wishlist..."
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground sm:w-52"
           />
         </div>
@@ -151,7 +143,7 @@ export default function FavoritesPage() {
           />
 
           <p className="mt-4 text-sm text-muted-foreground">
-            Loading your favorites...
+            Loading your wishlist...
           </p>
         </div>
       )}
@@ -165,7 +157,7 @@ export default function FavoritesPage() {
           />
 
           <h2 className="mt-4 font-bold text-foreground">
-            Failed to load favorites
+            Failed to load wishlist
           </h2>
 
           <p className="mt-2 text-sm text-muted-foreground">
@@ -191,12 +183,12 @@ export default function FavoritesPage() {
           </div>
 
           <h2 className="mt-5 text-xl font-bold text-foreground">
-            No Favorites Yet
+            No Wishlist Items Yet
           </h2>
 
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-            You haven&apos;t saved any equipment yet. Browse our collection
-            and add equipment to your favorites.
+            You haven&apos;t saved any listings yet. Browse the marketplace
+            and add listings to your wishlist.
           </p>
 
           <Link
@@ -204,7 +196,7 @@ export default function FavoritesPage() {
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
           >
             <Package size={18} />
-            Browse Equipment
+            Browse Listings
             <ArrowRight size={18} />
           </Link>
         </section>
@@ -222,32 +214,32 @@ export default function FavoritesPage() {
             />
 
             <h2 className="mt-4 font-bold text-foreground">
-              No Equipment Found
+              No Listings Found
             </h2>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Try searching with another name or category.
+              Try searching with another title or location.
             </p>
           </div>
         )}
 
-      {/* Favorites Grid */}
+      {/* Wishlist Grid */}
       {!loading && !error && filteredFavorites.length > 0 && (
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {filteredFavorites.map((equipment) => {
-            const imageUrl = getImageUrl(equipment);
+          {filteredFavorites.map((listing) => {
+            const imageUrl = listing.images[0];
 
             return (
               <article
-                key={equipment._id}
+                key={listing._id}
                 className="group overflow-hidden rounded-2xl border border-border bg-card transition hover:-translate-y-1 hover:shadow-lg"
               >
-                {/* Equipment Image */}
+                {/* Listing Image */}
                 <div className="relative h-56 w-full overflow-hidden bg-secondary">
                   {imageUrl ? (
                     <Image
                       src={imageUrl}
-                      alt={equipment.name}
+                      alt={listing.title}
                       fill
                       unoptimized
                       sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
@@ -261,20 +253,20 @@ export default function FavoritesPage() {
                   )}
 
                   <span className="absolute left-4 top-4 rounded-full bg-background px-3 py-1.5 text-xs font-semibold text-foreground">
-                    {equipment.availableQuantity > 0
+                    {listing.status === "active" || listing.status === "approved"
                       ? "Available"
-                      : "Unavailable"}
+                      : listing.status}
                   </span>
 
-                  {/* Remove Favorite */}
+                  {/* Remove Wishlist Item */}
                   <button
                     type="button"
-                    onClick={() => void handleRemove(equipment._id)}
-                    disabled={removingId === equipment._id}
-                    aria-label={`Remove ${equipment.name} from favorites`}
+                    onClick={() => void handleRemove(listing._id)}
+                    disabled={removingId === listing._id}
+                    aria-label={`Remove ${listing.title} from wishlist`}
                     className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-background text-red-500 shadow-md transition hover:scale-110 disabled:opacity-50"
                   >
-                    {removingId === equipment._id ? (
+                    {removingId === listing._id ? (
                       <Loader2 size={19} className="animate-spin" />
                     ) : (
                       <Heart
@@ -285,44 +277,41 @@ export default function FavoritesPage() {
                   </button>
                 </div>
 
-                {/* Equipment Information */}
+                {/* Listing Information */}
                 <div className="space-y-4 p-5">
                   <div>
                     <h3 className="line-clamp-1 text-lg font-bold text-foreground">
-                      {equipment.name}
+                      {listing.title}
                     </h3>
 
                     <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                       <Package size={15} />
-                      {equipment.category}
+                      {listing.condition}
                     </p>
                   </div>
 
                   <p className="line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
-                    {equipment.description}
+                    {listing.description}
                   </p>
 
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <MapPin size={15} />
-                    {equipment.location}
+                    {listing.location}
                   </p>
 
                   <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
                     <div>
                       <p className="text-xs text-muted-foreground">
-                        Rental Price
+                        Selling Price
                       </p>
 
                       <p className="mt-1 font-bold text-foreground">
-                        ৳{equipment.pricePerDay}
-                        <span className="ml-1 text-xs font-normal text-muted-foreground">
-                          / {equipment.rentalType || "daily"}
-                        </span>
+                        ৳{listing.price.toLocaleString("en-BD")}
                       </p>
                     </div>
 
                     <Link
-                      href={`/equipment/${equipment._id}`}
+                      href={`/listings/${listing._id}`}
                       className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
                     >
                       View Details

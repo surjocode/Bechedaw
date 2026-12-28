@@ -39,7 +39,6 @@ export async function apiRequest<T>(
     typeof FormData !== "undefined" &&
     fetchOptions.body instanceof FormData;
 
-  // Set JSON Content-Type when needed
   if (
     fetchOptions.body &&
     !isFormData &&
@@ -48,7 +47,6 @@ export async function apiRequest<T>(
     requestHeaders.set("Content-Type", "application/json");
   }
 
-  // Attach JWT token for protected routes
   if (requiresAuth) {
     const token = await getAuthToken();
 
@@ -65,16 +63,10 @@ export async function apiRequest<T>(
     cache: fetchOptions.cache ?? "no-store",
   });
 
-  // Handle empty responses
   if (response.status === 204) {
-    if (!response.ok) {
-      throw new Error(`API request failed with status ${response.status}`);
-    }
-
     return undefined as T;
   }
 
-  // Parse response safely
   const contentType = response.headers.get("content-type");
 
   let result: unknown;
@@ -88,7 +80,6 @@ export async function apiRequest<T>(
     result = await response.text();
   }
 
-  // Handle API errors
   if (!response.ok) {
     const message =
       typeof result === "object" &&

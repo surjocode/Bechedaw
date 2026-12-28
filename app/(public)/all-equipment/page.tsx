@@ -2,856 +2,562 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
   Search,
-  ArrowUpDown,
-  Package,
-  MapPin,
-  RefreshCw,
   Heart,
-  ArrowRight,
+  MapPin,
+  Package,
   Loader2,
+  AlertCircle,
+  RefreshCw,
   SlidersHorizontal,
+  ArrowRight,
   X,
-  RotateCcw,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { useEquipment } from "@/hooks/use-equipment";
-import { useCategories } from "@/hooks/use-categories";
+import { useListings } from "@/hooks/use-listings";
 import { useFavorites } from "@/hooks/use-favorites";
-
 import type {
-  Equipment,
-  EquipmentFilters,
-} from "@/services/equipment.service";
-
-const RENTAL_TYPES = ["daily", "weekly", "monthly"] as const;
+  ListingCondition,
+  ListingSort,
+} from "@/services/listing.service";
 
 const PAGE_SIZE = 9;
-const MAX_CATEGORIES = 9;
 
 export default function AllEquipmentPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-
-  const [selectedCategory, setSelectedCategory] = useState("");
-
   const [location, setLocation] = useState("");
   const [debouncedLocation, setDebouncedLocation] = useState("");
-
-  const [rentalType, setRentalType] =
-    useState<EquipmentFilters["rentalType"]>();
-
+  const [condition, setCondition] = useState<ListingCondition | "">("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
-
-  const [availableOnly, setAvailableOnly] = useState(false);
-
-  const [sort, setSort] =
-    useState<EquipmentFilters["sort"]>("newest");
-
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
+  const [sort, setSort] = useState<ListingSort>("newest");
   const [currentPage, setCurrentPage] = useState(1);
-
-  const [updatingFavoriteId, setUpdatingFavoriteId] =
-    useState<string | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [updatingFavoriteId, setUpdatingFavoriteId] = useState<string | null>(
+    null
+  );
 
   const {
     favorites,
-    loading: favoritesLoading,
     addToFavorites,
     removeFromFavorites,
   } = useFavorites();
 
   const favoriteIds = useMemo(
     () => new Set(favorites.map((item) => item._id)),
-    [favorites],
+    [favorites]
   );
 
-  const {
-    categories,
-    loading: categoriesLoading,
-  } = useCategories();
-
-  // Debounced Search
+  // Debounce search
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
+      setCurrentPage(1);
     }, 400);
 
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Debounced Location
+  // Debounce location
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedLocation(location.trim());
+      setCurrentPage(1);
     }, 400);
 
     return () => clearTimeout(timer);
   }, [location]);
 
-  // Unique database categories
-  const uniqueCategories = useMemo(() => {
-    const seen = new Set<string>();
+  const parsedMinPrice = minPrice.trim() ? Number(minPrice) : undefined;
+  const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : undefined;
 
-    return categories
-      .map((category) => category.trim())
-      .filter((category) => {
-        const normalized = category.toLowerCase();
+  const invalidPrice =
+    (parsedMinPrice !== undefined &&
+      (!Number.isFinite(parsedMinPrice) || parsedMinPrice < 0)) ||
+    (parsedMaxPrice !== undefined &&
+      (!Number.isFinite(parsedMaxPrice) || parsedMaxPrice < 0)) ||
+    (parsedMinPrice !== undefined &&
+      parsedMaxPrice !== undefined &&
+      parsedMinPrice > parsedMaxPrice);
 
-        if (!category || seen.has(normalized)) {
-          return false;
-        }
+  const filters = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      location: debouncedLocation || undefined,
+      condition: condition || undefined,
+      minPrice: invalidPrice ? undefined : parsedMinPrice,
+      maxPrice: invalidPrice ? undefined : parsedMaxPrice,
+      page: currentPage,
+      limit: PAGE_SIZE,
+      sort,
+    }),
+    [
+      debouncedSearch,
+      debouncedLocation,
+      condition,
+      invalidPrice,
+      parsedMinPrice,
+      parsedMaxPrice,
+      currentPage,
+      sort,
+    ]
+  );
 
-        seen.add(normalized);
-        return true;
-      })
-      .slice(0, MAX_CATEGORIES);
-  }, [categories]);
-
-  // Price validation
-  const priceRangeInvalid =
-    minPrice !== "" &&
-    maxPrice !== "" &&
-    Number(minPrice) > Number(maxPrice);
-
-  const validMinPrice =
-    minPrice.trim() !== "" &&
-    Number.isFinite(Number(minPrice)) &&
-    Number(minPrice) >= 0
-      ? Number(minPrice)
-      : undefined;
-
-  const validMaxPrice =
-    maxPrice.trim() !== "" &&
-    Number.isFinite(Number(maxPrice)) &&
-    Number(maxPrice) >= 0
-      ? Number(maxPrice)
-      : undefined;
-
-  // Equipment query
-  // Search and Location are sent separately.
   const {
-    equipment,
-    loading: equipmentLoading,
-    error: equipmentError,
+    listings,
+    pagination,
+    loading,
+    error,
     refetch,
-  } = useEquipment({
-    search: debouncedSearch,
-    location: debouncedLocation,
-    category: selectedCategory,
-    rentalType,
-    minPrice: priceRangeInvalid ? undefined : validMinPrice,
-    maxPrice: priceRangeInvalid ? undefined : validMaxPrice,
-    available: availableOnly ? true : undefined,
-    sort,
-  });
+  } = useListings(filters);
 
-  // Pagination
-  const totalPages = Math.ceil(equipment.length / PAGE_SIZE);
-
-  // Keep the displayed page valid when filtered results decrease.
-  const safeCurrentPage = Math.min(
-    currentPage,
-    Math.max(totalPages, 1),
-  );
-
-  const paginatedEquipment = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * PAGE_SIZE;
-
-    return equipment.slice(startIndex, startIndex + PAGE_SIZE);
-  }, [equipment, safeCurrentPage]);
-
-  const pageNumbers = Array.from(
-    { length: totalPages },
-    (_, index) => index + 1,
-  );
-
-  // Favorite Toggle
-  const handleFavoriteToggle = async (equipmentId: string) => {
-    if (favoritesLoading || updatingFavoriteId) return;
-
+  const handleFavoriteToggle = async (listingId: string) => {
     try {
-      setUpdatingFavoriteId(equipmentId);
+      setUpdatingFavoriteId(listingId);
 
-      if (favoriteIds.has(equipmentId)) {
-        await removeFromFavorites(equipmentId);
-        toast.success("Removed from favorites");
+      if (favoriteIds.has(listingId)) {
+        await removeFromFavorites(listingId);
+        toast.success("Removed from wishlist.");
       } else {
-        await addToFavorites(equipmentId);
-        toast.success("Added to favorites");
+        await addToFavorites(listingId);
+        toast.success("Added to wishlist.");
       }
     } catch (error: unknown) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Failed to update favorites",
+          : "Failed to update wishlist."
       );
     } finally {
       setUpdatingFavoriteId(null);
     }
   };
 
-  // Clear Filters
   const clearFilters = () => {
     setSearch("");
     setDebouncedSearch("");
-
-    setSelectedCategory("");
-
     setLocation("");
     setDebouncedLocation("");
-
-    setRentalType(undefined);
-
+    setCondition("");
     setMinPrice("");
     setMaxPrice("");
-
-    setAvailableOnly(false);
     setSort("newest");
-
     setCurrentPage(1);
   };
 
-  const activeFilterCount = [
-    selectedCategory,
-    location.trim(),
-    rentalType,
-    minPrice,
-    maxPrice,
-    availableOnly,
-  ].filter(Boolean).length;
+  const totalPages = pagination?.totalPages ?? 0;
+  const totalListings = pagination?.totalListings ?? 0;
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+    <main className="mx-auto min-h-screen max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+      {/* Header */}
+      <section className="space-y-3">
+        <p className="text-sm font-semibold uppercase tracking-wider text-primary">
+          Bechedaw Marketplace
+        </p>
 
-        {/* Page Heading */}
-        <div className="mb-8">
-          <span className="inline-block rounded-full bg-secondary px-4 py-2 text-xs font-semibold text-foreground">
-            Explore Our Collection
-          </span>
+        <h1 className="text-3xl font-bold text-foreground sm:text-4xl">
+          Browse Pre-Owned Listings
+        </h1>
 
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Find the Right Equipment
-          </h1>
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+          Discover quality pre-owned products at great prices. Find what you
+          need and connect with sellers.
+        </p>
+      </section>
 
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-            Discover quality equipment for your projects, work, and everyday
-            needs. Rent what you need, whenever you need it.
-          </p>
-        </div>
-
-        {/* Search and Sort */}
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:max-w-md">
-            <Search
-              size={17}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
+      {/* Search */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-1 items-center gap-3 rounded-xl border border-border px-4 py-3">
+            <Search size={19} className="shrink-0 text-muted-foreground" />
 
             <input
               type="search"
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search equipment..."
-              className="w-full rounded-lg border border-border bg-card py-2.5 pl-9 pr-3 text-sm text-foreground outline-none transition focus:border-foreground"
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search products..."
+              className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+              >
+                <X size={17} className="text-muted-foreground" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-1 items-center gap-3 rounded-xl border border-border px-4 py-3">
+            <MapPin size={19} className="shrink-0 text-muted-foreground" />
+
+            <input
+              type="text"
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="Search by location..."
+              className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
 
-          <div className="relative w-full sm:w-48">
-            <ArrowUpDown
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-
-            <select
-              value={sort}
-              onChange={(event) => {
-                setSort(event.target.value as EquipmentFilters["sort"]);
-                setCurrentPage(1);
-              }}
-              className="w-full appearance-none rounded-lg border border-border bg-card py-2.5 pl-9 pr-3 text-sm text-foreground outline-none focus:border-foreground"
-            >
-              <option value="newest">Recently Added</option>
-              <option value="oldest">Oldest First</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-            </select>
-          </div>
-
-          {/* Mobile Filter Button */}
           <button
             type="button"
-            onClick={() => setMobileFiltersOpen((open) => !open)}
-            className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground lg:hidden"
+            onClick={() => setMobileFiltersOpen((previous) => !previous)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-5 py-3 text-sm font-semibold text-foreground hover:bg-secondary lg:hidden"
           >
-            <SlidersHorizontal size={17} />
+            <SlidersHorizontal size={18} />
             Filters
-
-            {activeFilterCount > 0 && (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">
-                {activeFilterCount}
-              </span>
-            )}
           </button>
         </div>
+      </section>
 
-        {/* Main Layout */}
-        <div className="grid items-start gap-7 lg:grid-cols-[260px_minmax(0,1fr)]">
-
-          {/* Filter Sidebar */}
-          <aside
-            className={`${
-              mobileFiltersOpen ? "block" : "hidden"
-            } rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-24 lg:block`}
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal size={18} />
-
-                <h2 className="text-lg font-bold text-foreground">
-                  Filters
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="flex items-center gap-1 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
-              >
-                <RotateCcw size={13} />
-                Clear All
-              </button>
-            </div>
-
-            {/* Category */}
-            <FilterSection title="Category">
-              <label className="mb-3 flex cursor-pointer items-center gap-2 text-sm text-foreground">
-                <input
-                  type="radio"
-                  name="category"
-                  checked={!selectedCategory}
-                  onChange={() => {
-                    setSelectedCategory("");
-                    setCurrentPage(1);
-                  }}
-                  className="h-4 w-4 accent-[var(--foreground)]"
-                />
-                All Categories
-              </label>
-
-              {categoriesLoading ? (
-                <p className="py-3 text-xs text-muted-foreground">
-                  Loading categories...
-                </p>
-              ) : uniqueCategories.length > 0 ? (
-                <div className="grid grid-cols-3 gap-2">
-                  {uniqueCategories.map((category) => (
-                    <label
-                      key={category}
-                      title={category}
-                      className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-center transition ${
-                        selectedCategory === category
-                          ? "border-foreground bg-secondary text-foreground"
-                          : "border-border bg-background text-muted-foreground hover:border-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="category"
-                        value={category}
-                        checked={selectedCategory === category}
-                        onChange={() => {
-                          setSelectedCategory(category);
-                          setCurrentPage(1);
-                        }}
-                        className="h-3.5 w-3.5 accent-[var(--foreground)]"
-                      />
-
-                      <span className="line-clamp-2 text-[10px] font-medium leading-tight">
-                        {category}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="py-3 text-xs text-muted-foreground">
-                  No categories found.
-                </p>
-              )}
-            </FilterSection>
-
-            {/* Location */}
-            <FilterSection title="Location">
-              <div className="relative">
-                <MapPin
-                  size={15}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(event) => {
-                    setLocation(event.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Enter location"
-                  className="w-full rounded-lg border border-border bg-background py-2.5 pl-9 pr-3 text-sm text-foreground outline-none focus:border-foreground"
-                />
-              </div>
-            </FilterSection>
-
-            {/* Rental Type */}
-            <FilterSection title="Rental Type">
-              {RENTAL_TYPES.map((type) => (
-                <label
-                  key={type}
-                  className="mb-2 flex cursor-pointer items-center gap-2 text-sm capitalize text-muted-foreground transition hover:text-foreground"
-                >
-                  <input
-                    type="radio"
-                    name="rentalType"
-                    checked={rentalType === type}
-                    onChange={() => {
-                      setRentalType(type);
-                      setCurrentPage(1);
-                    }}
-                    className="h-4 w-4 accent-[var(--foreground)]"
-                  />
-
-                  {type}
-                </label>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setRentalType(undefined);
-                  setCurrentPage(1);
-                }}
-                className="mt-1 text-xs font-semibold text-muted-foreground underline hover:text-foreground"
-              >
-                Clear rental type
-              </button>
-            </FilterSection>
-
-            {/* Price Range */}
-            <FilterSection title="Price Range">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label
-                    htmlFor="minPrice"
-                    className="mb-1 block text-xs text-muted-foreground"
-                  >
-                    Minimum
-                  </label>
-
-                  <input
-                    id="minPrice"
-                    type="number"
-                    min="0"
-                    value={minPrice}
-                    onChange={(event) => {
-                      setMinPrice(event.target.value);
-                      setCurrentPage(1);
-                    }}
-                    placeholder="৳ Min"
-                    className="w-full min-w-0 rounded-lg border border-border bg-background px-2 py-2.5 text-sm text-foreground outline-none focus:border-foreground"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="maxPrice"
-                    className="mb-1 block text-xs text-muted-foreground"
-                  >
-                    Maximum
-                  </label>
-
-                  <input
-                    id="maxPrice"
-                    type="number"
-                    min="0"
-                    value={maxPrice}
-                    onChange={(event) => {
-                      setMaxPrice(event.target.value);
-                      setCurrentPage(1);
-                    }}
-                    placeholder="৳ Max"
-                    className="w-full min-w-0 rounded-lg border border-border bg-background px-2 py-2.5 text-sm text-foreground outline-none focus:border-foreground"
-                  />
-                </div>
-              </div>
-
-              {priceRangeInvalid && (
-                <p className="mt-2 text-xs text-destructive">
-                  Minimum price cannot exceed maximum price.
-                </p>
-              )}
-            </FilterSection>
-
-            {/* Availability */}
-            <FilterSection title="Availability">
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
-                <input
-                  type="checkbox"
-                  checked={availableOnly}
-                  onChange={(event) => {
-                    setAvailableOnly(event.target.checked);
-                    setCurrentPage(1);
-                  }}
-                  className="h-4 w-4 rounded accent-[var(--foreground)]"
-                />
-
-                Available Only
-              </label>
-            </FilterSection>
+      {/* Main Content */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[250px_1fr]">
+        {/* Filters */}
+        <aside
+          className={`${mobileFiltersOpen ? "block" : "hidden"} h-fit rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-24 lg:block`}
+        >
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="font-bold text-foreground">Filters</h2>
 
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-2 w-full rounded-lg border border-border bg-secondary px-4 py-2.5 text-sm font-semibold text-foreground transition hover:opacity-80"
+              className="text-xs font-semibold text-primary hover:underline"
             >
-              Clear All Filters
+              Clear all
             </button>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen(false)}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground lg:hidden"
+          {/* Condition */}
+          <div className="mb-6 space-y-3">
+            <label
+              htmlFor="condition"
+              className="text-sm font-semibold text-foreground"
             >
-              Show Results
-              <X size={16} />
-            </button>
-          </aside>
+              Product Condition
+            </label>
 
-          {/* Equipment Results */}
-          <section className="min-w-0">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-foreground">
-                  Available Equipment
-                </h2>
+            <select
+              id="condition"
+              value={condition}
+              onChange={(event) => {
+                setCondition(event.target.value as ListingCondition | "");
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
+            >
+              <option value="">All Conditions</option>
+              <option value="new">New</option>
+              <option value="like-new">Like New</option>
+              <option value="used">Used</option>
+              <option value="refurbished">Refurbished</option>
+            </select>
+          </div>
 
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {equipment.length} equipment found
-                </p>
-              </div>
+          {/* Price Range */}
+          <div className="mb-6 space-y-3">
+            <h3 className="text-sm font-semibold text-foreground">
+              Price Range (৳)
+            </h3>
+
+            <input
+              type="number"
+              min="0"
+              value={minPrice}
+              onChange={(event) => {
+                setMinPrice(event.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Minimum price"
+              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
+            />
+
+            <input
+              type="number"
+              min="0"
+              value={maxPrice}
+              onChange={(event) => {
+                setMaxPrice(event.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Maximum price"
+              className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-primary"
+            />
+
+            {invalidPrice && (
+              <p className="text-xs text-destructive">
+                Please enter a valid price range.
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(false)}
+            className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground lg:hidden"
+          >
+            Apply Filters
+          </button>
+        </aside>
+
+        {/* Listings */}
+        <section className="min-w-0 space-y-6">
+          {/* Results Toolbar */}
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-lg font-bold text-foreground">
+                Marketplace Listings
+              </h2>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                {loading
+                  ? "Loading listings..."
+                  : `${totalListings} listings found`}
+              </p>
             </div>
 
-            {/* Loading */}
-            {equipmentLoading && (
-              <div className="flex min-h-80 items-center justify-center rounded-2xl border border-border bg-card">
-                <div className="text-center">
-                  <RefreshCw
-                    size={32}
-                    className="mx-auto animate-spin text-foreground"
-                  />
+            <select
+              aria-label="Sort listings"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as ListingSort);
+                setCurrentPage(1);
+              }}
+              className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="popular">Most Popular</option>
+            </select>
+          </div>
 
-                  <p className="mt-4 text-sm text-muted-foreground">
-                    Loading equipment...
-                  </p>
-                </div>
-              </div>
-            )}
+          {/* Loading */}
+          {loading && (
+            <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-border bg-card">
+              <Loader2
+                size={36}
+                className="animate-spin text-primary"
+              />
+              <p className="mt-4 text-sm text-muted-foreground">
+                Loading marketplace listings...
+              </p>
+            </div>
+          )}
 
-            {/* Error */}
-            {!equipmentLoading && equipmentError && (
-              <div className="rounded-2xl border border-border bg-card px-5 py-12 text-center">
-                <p className="font-semibold text-destructive">
-                  {equipmentError}
-                </p>
+          {/* Error */}
+          {!loading && error && (
+            <div className="rounded-2xl border border-border bg-card p-10 text-center">
+              <AlertCircle
+                size={38}
+                className="mx-auto text-destructive"
+              />
 
-                <button
-                  type="button"
-                  onClick={() => void refetch()}
-                  className="mt-5 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground"
-                >
-                  Try Again
-                </button>
-              </div>
-            )}
+              <h3 className="mt-4 font-bold text-foreground">
+                Failed to load listings
+              </h3>
 
-            {/* Equipment Grid */}
-            {!equipmentLoading &&
-              !equipmentError &&
-              !priceRangeInvalid &&
-              equipment.length > 0 && (
-                <>
-                  <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {paginatedEquipment.map((item) => (
-                      <EquipmentCard
-                        key={item._id}
-                        equipment={item}
-                        isFavorite={favoriteIds.has(item._id)}
-                        favoriteLoading={favoritesLoading}
-                        updatingFavorite={updatingFavoriteId === item._id}
-                        onFavoriteToggle={handleFavoriteToggle}
-                      />
-                    ))}
-                  </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {error}
+              </p>
 
-                  {/* Pagination */}
-                  {totalPages > 0 && (
-                    <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"
+              >
+                <RefreshCw size={17} />
+                Try Again
+              </button>
+            </div>
+          )}
+
+          {/* Empty */}
+          {!loading && !error && listings.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-16 text-center">
+              <Package
+                size={42}
+                className="mx-auto text-muted-foreground"
+              />
+
+              <h3 className="mt-4 text-lg font-bold text-foreground">
+                No Listings Found
+              </h3>
+
+              <p className="mt-2 text-sm text-muted-foreground">
+                Try changing your search or filters.
+              </p>
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-5 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"
+              >
+                Clear Filters
+              </button>
+            </div>
+          )}
+
+          {/* Listing Cards */}
+          {!loading && !error && listings.length > 0 && (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {listings.map((listing) => {
+                const isFavorite = favoriteIds.has(listing._id);
+                const imageUrl = listing.images[0];
+
+                return (
+                  <article
+                    key={listing._id}
+                    className="group overflow-hidden rounded-2xl border border-border bg-card transition hover:-translate-y-1 hover:shadow-lg"
+                  >
+                    <div className="relative h-56 overflow-hidden bg-secondary">
+                      {imageUrl ? (
+                        <Image
+                          src={imageUrl}
+                          alt={listing.title}
+                          fill
+                          unoptimized
+                          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                          className="object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+                          <Package size={42} />
+                          <span className="text-sm">
+                            Image not available
+                          </span>
+                        </div>
+                      )}
+
+                      <span className="absolute left-3 top-3 rounded-full bg-background px-3 py-1.5 text-xs font-semibold capitalize text-foreground">
+                        {listing.condition.replace("-", " ")}
+                      </span>
+
                       <button
                         type="button"
-                        onClick={() =>
-                          setCurrentPage((page) => Math.max(1, page - 1))
+                        onClick={() => void handleFavoriteToggle(listing._id)}
+                        disabled={updatingFavoriteId === listing._id}
+                        aria-label={
+                          isFavorite
+                            ? `Remove ${listing.title} from wishlist`
+                            : `Add ${listing.title} to wishlist`
                         }
-                        disabled={safeCurrentPage === 1}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                        className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-background shadow-md transition hover:scale-110 disabled:opacity-50"
                       >
-                        <ChevronLeft size={16} />
-                        Prev
-                      </button>
-
-                      {pageNumbers.map((page) => (
-                        <button
-                          key={page}
-                          type="button"
-                          onClick={() => setCurrentPage(page)}
-                          aria-label={`Go to page ${page}`}
-                          aria-current={
-                            safeCurrentPage === page ? "page" : undefined
-                          }
-                          className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-3 text-sm font-semibold transition ${
-                            safeCurrentPage === page
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-card text-foreground hover:bg-secondary"
-                          }`}
-                        >
-                          {page}
-                        </button>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCurrentPage((page) =>
-                            Math.min(totalPages, page + 1),
-                          )
-                        }
-                        disabled={safeCurrentPage === totalPages}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Next
-                        <ChevronRight size={16} />
+                        {updatingFavoriteId === listing._id ? (
+                          <Loader2
+                            size={19}
+                            className="animate-spin text-primary"
+                          />
+                        ) : (
+                          <Heart
+                            size={20}
+                            className={
+                              isFavorite
+                                ? "fill-red-500 text-red-500"
+                                : "text-foreground"
+                            }
+                          />
+                        )}
                       </button>
                     </div>
-                  )}
-                </>
-              )}
 
-            {/* Invalid Price Range */}
-            {!equipmentLoading &&
-              !equipmentError &&
-              priceRangeInvalid && (
-                <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-12 text-center">
-                  <p className="font-semibold text-destructive">
-                    Please correct your price range.
-                  </p>
-                </div>
-              )}
+                    <div className="space-y-4 p-5">
+                      <div>
+                        <h3 className="line-clamp-1 text-lg font-bold text-foreground">
+                          {listing.title}
+                        </h3>
 
-            {/* Empty */}
-            {!equipmentLoading &&
-              !equipmentError &&
-              !priceRangeInvalid &&
-              equipment.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-16 text-center">
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                    <Package size={32} />
-                  </div>
+                        <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
+                          {listing.description}
+                        </p>
+                      </div>
 
-                  <h2 className="mt-5 text-xl font-bold text-foreground">
-                    No Equipment Found
-                  </h2>
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <MapPin size={16} />
+                        <span className="line-clamp-1">
+                          {listing.location}
+                        </span>
+                      </p>
 
-                  <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted-foreground">
-                    We could not find any equipment matching your filters.
-                    Try changing your search or clearing the filters.
-                  </p>
+                      <div className="flex items-center justify-between border-t border-border pt-4">
+                        <div>
+                          <p className="text-xs text-muted-foreground">
+                            Selling Price
+                          </p>
 
+                          <p className="mt-1 text-lg font-bold text-foreground">
+                            ৳{listing.price.toLocaleString("en-BD")}
+                          </p>
+                        </div>
+
+                        <Link
+                          href={`/listings/${listing._id}`}
+                          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                        >
+                          Details
+                          <ArrowRight size={16} />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {!loading && !error && totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((page) => page - 1)}
+                className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Previous
+              </button>
+
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                (page) => (
                   <button
+                    key={page}
                     type="button"
-                    onClick={clearFilters}
-                    className="mt-6 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground"
+                    onClick={() => setCurrentPage(page)}
+                    aria-current={currentPage === page ? "page" : undefined}
+                    className={`h-10 min-w-10 rounded-xl px-3 text-sm font-semibold ${
+                      currentPage === page
+                        ? "bg-primary text-primary-foreground"
+                        : "border border-border text-foreground hover:bg-secondary"
+                    }`}
                   >
-                    Clear All Filters
+                    {page}
                   </button>
-                </div>
+                )
               )}
-          </section>
-        </div>
+
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((page) => page + 1)}
+                className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </section>
       </div>
     </main>
-  );
-}
-
-/* Reusable Filter Section */
-function FilterSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="border-t border-border py-5">
-      <h3 className="mb-4 text-sm font-bold text-foreground">
-        {title}
-      </h3>
-
-      {children}
-    </div>
-  );
-}
-
-/* Equipment Card */
-interface EquipmentCardProps {
-  equipment: Equipment;
-  isFavorite: boolean;
-  favoriteLoading: boolean;
-  updatingFavorite: boolean;
-  onFavoriteToggle: (equipmentId: string) => void;
-}
-
-function EquipmentCard({
-  equipment,
-  isFavorite,
-  favoriteLoading,
-  updatingFavorite,
-  onFavoriteToggle,
-}: EquipmentCardProps) {
-  const imageUrl =
-    equipment.image ||
-    (equipment as Equipment & { imageUrl?: string }).imageUrl ||
-    "";
-
-  return (
-    <article className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
-      {/* Image */}
-      <div className="relative h-56 overflow-hidden bg-secondary">
-        {imageUrl ? (
-          <Image
-            src={imageUrl}
-            alt={equipment.name}
-            fill
-            unoptimized
-            sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-            className="object-cover transition duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted-foreground">
-            <Package size={48} />
-          </div>
-        )}
-
-        {/* Availability */}
-        <div className="absolute left-4 top-4">
-          <span
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-              equipment.availableQuantity > 0
-                ? "bg-background text-foreground"
-                : "bg-destructive text-white"
-            }`}
-          >
-            {equipment.availableQuantity > 0
-              ? "Available"
-              : "Unavailable"}
-          </span>
-        </div>
-
-        {/* Favorite */}
-        <button
-          type="button"
-          onClick={() => onFavoriteToggle(equipment._id)}
-          disabled={favoriteLoading || updatingFavorite}
-          aria-label={
-            isFavorite ? "Remove from favorites" : "Add to favorites"
-          }
-          aria-pressed={isFavorite}
-          title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-background shadow-md transition hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {updatingFavorite ? (
-            <Loader2
-              size={20}
-              className="animate-spin text-foreground"
-            />
-          ) : (
-            <Heart
-              size={21}
-              className={
-                isFavorite
-                  ? "fill-red-500 text-red-500"
-                  : "fill-transparent text-foreground"
-              }
-            />
-          )}
-        </button>
-      </div>
-
-      {/* Information */}
-      <div className="p-5">
-        <span className="inline-block rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground">
-          {equipment.category}
-        </span>
-
-        <h3 className="mt-4 line-clamp-1 text-lg font-bold text-foreground">
-          {equipment.name}
-        </h3>
-
-        <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
-          {equipment.description}
-        </p>
-
-        <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-          <MapPin size={15} />
-          <span className="line-clamp-1">
-            {equipment.location}
-          </span>
-        </p>
-
-        {/* Price */}
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
-          <div>
-            <p className="text-xs text-muted-foreground">
-              Rental Price
-            </p>
-
-            <p className="mt-1 text-lg font-bold text-foreground">
-              ৳{equipment.pricePerDay}
-
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                / {equipment.rentalType || "daily"}
-              </span>
-            </p>
-          </div>
-
-          <Link
-            href={`/equipment/${equipment._id}`}
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-          >
-            View Details
-            <ArrowRight size={16} />
-          </Link>
-        </div>
-      </div>
-    </article>
   );
 }
