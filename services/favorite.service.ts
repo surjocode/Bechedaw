@@ -2,6 +2,10 @@
 import { apiRequest } from "@/lib/api";
 import type { Listing } from "@/services/listing.service";
 
+// ==========================================
+// API RESPONSE TYPES
+// ==========================================
+
 interface ApiResponse<T> {
   success: boolean;
   message: string;
@@ -29,12 +33,13 @@ interface WishlistCreateResponse {
   createdAt: string;
 }
 
-// Get logged-in user's wishlist
-export const getMyFavorites = async (): Promise<
-  ApiResponse<Listing[]>
-> => {
+// ==========================================
+// GET MY WISHLIST
+// ==========================================
+
+export const getMyFavorites = async (): Promise<ApiResponse<Listing[]>> => {
   const response = await apiRequest<WishlistListResponse>(
-    "/api/favorites",
+    "/api/wishlist",
     {
       requiresAuth: true,
     }
@@ -55,12 +60,15 @@ export const getMyFavorites = async (): Promise<
   };
 };
 
-// Add listing to wishlist
+// ==========================================
+// ADD TO WISHLIST
+// ==========================================
+
 export const addFavorite = async (
   listingId: string
 ): Promise<ApiResponse<WishlistCreateResponse>> => {
   return apiRequest<ApiResponse<WishlistCreateResponse>>(
-    "/api/favorites",
+    "/api/wishlist",
     {
       method: "POST",
       requiresAuth: true,
@@ -69,12 +77,15 @@ export const addFavorite = async (
   );
 };
 
-// Remove listing from wishlist
+// ==========================================
+// REMOVE FROM WISHLIST
+// ==========================================
+
 export const removeFavorite = async (
   listingId: string
 ): Promise<ApiResponse<null>> => {
   return apiRequest<ApiResponse<null>>(
-    `/api/favorites/${listingId}`,
+    `/api/wishlist/${listingId}`,
     {
       method: "DELETE",
       requiresAuth: true,
