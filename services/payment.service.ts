@@ -6,13 +6,13 @@ import { apiRequest } from "@/lib/api";
 // ==========================================
 
 export interface CreateCheckoutSessionData {
-  bookingId: string;
+  orderId: string;
 }
 
 export interface CheckoutSessionResponse {
   checkoutUrl: string;
   sessionId: string;
-  bookingId: string;
+  orderId: string;
   bdtAmount: number;
   usdAmount: number;
   exchangeRate: number;
@@ -30,14 +30,14 @@ interface ApiResponse<T> {
 // ==========================================
 
 export const createCheckoutSession = async (
-  bookingId: string
+  orderId: string
 ): Promise<ApiResponse<CheckoutSessionResponse>> => {
   return apiRequest<ApiResponse<CheckoutSessionResponse>>(
     "/api/payments/create-checkout-session",
     {
       method: "POST",
       requiresAuth: true,
-      body: JSON.stringify({ bookingId }),
+      body: JSON.stringify({ orderId }),
     }
   );
 };

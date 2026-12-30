@@ -1,105 +1,81 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 
 import {
   ArrowLeft,
-  CalendarDays,
   MapPin,
   Package,
   ShieldCheck,
-  User,
   RefreshCw,
   ClipboardList,
-  Phone,
   MapPinned,
   CheckCircle2,
+  Eye,
+  CalendarDays,
 } from "lucide-react";
 
 import {
-  getEquipmentById,
-  type Equipment,
-} from "@/services/equipment.service";
+  getListingById,
+  type Listing,
+} from "@/services/listing.service";
 
-import {
-  createBooking,
-  type CreateBookingData,
-} from "@/services/rental.service";
-
+import { createOrder } from "@/services/order.service";
 import { createCheckoutSession } from "@/services/payment.service";
-
-// ==========================================
-// HELPER
-// ==========================================
-
-function getTodayDate(): string {
-  const today = new Date();
-
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
 
 // ==========================================
 // COMPONENT
 // ==========================================
 
-export default function EquipmentDetailsPage() {
+export default function ListingDetailsPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
 
-  const [equipment, setEquipment] = useState<Equipment | null>(null);
+  const [listing, setListing] = useState<Listing | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Booking form states
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [phone, setPhone] = useState("");
+  // Order form
   const [address, setAddress] = useState("");
-  const [notes, setNotes] = useState("");
 
-  // Booking and payment states
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const [bookingError, setBookingError] = useState<string | null>(null);
-  const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
-  const [pendingBookingId, setPendingBookingId] = useState<string | null>(null);
+  // Order and payment states
+  const [orderLoading, setOrderLoading] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
   // ==========================================
-  // FETCH EQUIPMENT DETAILS
+  // FETCH LISTING DETAILS
   // ==========================================
 
   useEffect(() => {
     let isActive = true;
 
-    const fetchEquipment = async () => {
+    const fetchListing = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        const result = await getEquipmentById(id);
+        const result = await getListingById(id);
 
         if (!result.success) {
           throw new Error(result.message);
         }
 
         if (isActive) {
-          setEquipment(result.data);
+          setListing(result.data);
         }
       } catch (err: unknown) {
         if (isActive) {
           setError(
             err instanceof Error
               ? err.message
-              : "Failed to load equipment details."
+              : "Failed to load listing details."
           );
         }
       } finally {
@@ -110,7 +86,7 @@ export default function EquipmentDetailsPage() {
     };
 
     if (id) {
-      void fetchEquipment();
+      void fetchListing();
     }
 
     return () => {
@@ -122,12 +98,12 @@ export default function EquipmentDetailsPage() {
   // HANDLE STRIPE PAYMENT
   // ==========================================
 
-  const handlePayment = async (bookingId: string) => {
+  const handlePayment = async (orderId: string) => {
     try {
-      setBookingLoading(true);
-      setBookingError(null);
+      setOrderLoading(true);
+      setOrderError(null);
 
-      const result = await createCheckoutSession(bookingId);
+      const result = await createCheckoutSession(orderId);
 
       if (!result.success || !result.data?.checkoutUrl) {
         throw new Error(
@@ -135,93 +111,72 @@ export default function EquipmentDetailsPage() {
         );
       }
 
-      // Redirect customer to Stripe Hosted Checkout
+      // Redirect to Stripe Hosted Checkout
       window.location.assign(result.data.checkoutUrl);
     } catch (err: unknown) {
-      setBookingError(
+      setOrderError(
         err instanceof Error
           ? err.message
           : "Unable to start payment. Please try again."
       );
     } finally {
-      setBookingLoading(false);
+      setOrderLoading(false);
     }
   };
 
   // ==========================================
-  // HANDLE BOOKING
+  // HANDLE ORDER
   // ==========================================
 
-  const handleBooking = async (
-    event: React.FormEvent<HTMLFormElement>
+  const handleOrder = async (
+    event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    if (!equipment) return;
+    if (!listing) return;
 
-    setBookingError(null);
-    setBookingSuccess(null);
+    setOrderError(null);
+    setOrderSuccess(null);
 
-    if (!startDate || !endDate) {
-      setBookingError("Please select your rental dates.");
+    if (address.trim().length < 5) {
+      setOrderError("Please enter a valid shipping address.");
       return;
     }
-
-    if (endDate <= startDate) {
-      setBookingError("End date must be after start date.");
-      return;
-    }
-
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > equipment.availableQuantity
-    ) {
-      setBookingError("Please select a valid quantity.");
-      return;
-    }
-
-    const bookingData: CreateBookingData = {
-      equipmentId: equipment._id,
-      startDate,
-      endDate,
-      quantity,
-      phone: phone.trim(),
-      address: address.trim(),
-      notes: notes.trim(),
-    };
 
     try {
-      setBookingLoading(true);
+      setOrderLoading(true);
 
-      // Step 1: Create booking in MongoDB
-      const result = await createBooking(bookingData);
+      // Step 1: Create order in MongoDB
+      const result = await createOrder({
+        listingId: listing._id,
+        shippingAddress: address.trim(),
+      });
 
       if (!result.success || !result.data?._id) {
         throw new Error(
-          result.message || "Failed to create booking."
+          result.message || "Failed to create order."
         );
       }
 
-      // Step 2: Save booking ID for payment retry
-      const bookingId = result.data._id;
+      // Step 2: Save order ID for payment retry
+      const orderId = result.data._id;
 
-      setPendingBookingId(bookingId);
+      setPendingOrderId(orderId);
 
-      setBookingSuccess(
-        "Your booking has been created successfully. Please complete your payment through Stripe to confirm your booking."
+      setOrderSuccess(
+        "Your order has been created successfully. Complete your payment through Stripe to confirm your purchase."
       );
 
-      // Step 3: Create Stripe Checkout Session and redirect
-      await handlePayment(bookingId);
+      // Step 3: Start Stripe Checkout
+      await handlePayment(orderId);
     } catch (err: unknown) {
-      setBookingError(
+      setOrderError(
         err instanceof Error
           ? err.message
-          : "Failed to create booking. Please try again."
+          : "Failed to create order. Please try again."
       );
     } finally {
-      setBookingLoading(false);
+      setOrderLoading(false);
     }
   };
 
@@ -239,7 +194,7 @@ export default function EquipmentDetailsPage() {
           className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#806b5e] transition hover:text-orange-600"
         >
           <ArrowLeft size={18} />
-          Back to Equipment
+          Back to Listings
         </Link>
 
         {/* Loading */}
@@ -252,7 +207,7 @@ export default function EquipmentDetailsPage() {
               />
 
               <p className="mt-4 text-sm text-[#806b5e]">
-                Loading equipment details...
+                Loading listing details...
               </p>
             </div>
           </div>
@@ -267,7 +222,7 @@ export default function EquipmentDetailsPage() {
             />
 
             <h2 className="mt-5 text-xl font-bold text-[#442719]">
-              Unable to Load Equipment
+              Unable to Load Listing
             </h2>
 
             <p className="mt-3 text-sm text-red-600">
@@ -278,21 +233,21 @@ export default function EquipmentDetailsPage() {
               href="/all-equipment"
               className="mt-6 inline-flex rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-700"
             >
-              Browse Equipment
+              Browse Listings
             </Link>
           </div>
         )}
 
-        {/* Equipment Details */}
-        {!loading && !error && equipment && (
+        {/* Listing Details */}
+        {!loading && !error && listing && (
           <div className="grid gap-8 lg:grid-cols-2">
 
-            {/* Equipment Image */}
+            {/* Listing Image */}
             <div className="relative flex min-h-80 items-center justify-center overflow-hidden rounded-3xl border border-[#eee5dc] bg-white shadow-sm lg:min-h-[500px]">
-              {equipment.image ? (
+              {listing.images.length > 0 ? (
                 <Image
-                  src={equipment.image}
-                  alt={equipment.name}
+                  src={listing.images[0]}
+                  alt={listing.title}
                   fill
                   unoptimized
                   sizes="(max-width: 1024px) 100vw, 50vw"
@@ -306,33 +261,34 @@ export default function EquipmentDetailsPage() {
               )}
             </div>
 
-            {/* Equipment Information */}
+            {/* Listing Information */}
             <div className="rounded-3xl border border-[#eee5dc] bg-white p-6 shadow-sm sm:p-8">
 
-              <span className="inline-block rounded-full bg-orange-100 px-4 py-2 text-xs font-semibold text-orange-700">
-                {equipment.category}
+              {/* Condition */}
+              <span className="inline-block rounded-full bg-orange-100 px-4 py-2 text-xs font-semibold capitalize text-orange-700">
+                {listing.condition.replace("-", " ")}
               </span>
 
               <h1 className="mt-5 text-3xl font-bold text-[#442719] sm:text-4xl">
-                {equipment.name}
+                {listing.title}
               </h1>
 
               <p className="mt-4 text-sm leading-7 text-[#806b5e]">
-                {equipment.description}
+                {listing.description}
               </p>
 
               {/* Price */}
               <div className="mt-7 rounded-2xl bg-[#faf7f2] p-5">
                 <p className="text-sm text-[#806b5e]">
-                  Rental Price
+                  Selling Price
                 </p>
 
                 <p className="mt-2 text-3xl font-bold text-orange-600">
-                  ৳{equipment.pricePerDay.toLocaleString("en-BD")}
+                  ৳{listing.price.toLocaleString("en-BD")}
                 </p>
 
-                <p className="mt-1 text-xs capitalize text-[#806b5e]">
-                  Per {equipment.rentalType} rental period
+                <p className="mt-1 text-xs text-[#806b5e]">
+                  One-time purchase price
                 </p>
               </div>
 
@@ -346,18 +302,7 @@ export default function EquipmentDetailsPage() {
                   />
 
                   <span className="text-sm text-[#665348]">
-                    {equipment.location}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <User
-                    className="shrink-0 text-orange-600"
-                    size={20}
-                  />
-
-                  <span className="break-all text-sm text-[#665348]">
-                    Owner: {equipment.ownerEmail}
+                    {listing.location}
                   </span>
                 </div>
 
@@ -370,8 +315,19 @@ export default function EquipmentDetailsPage() {
                   <span className="text-sm text-[#665348]">
                     Listed on{" "}
                     {new Date(
-                      equipment.createdAt
+                      listing.createdAt
                     ).toLocaleDateString("en-GB")}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Eye
+                    className="shrink-0 text-orange-600"
+                    size={20}
+                  />
+
+                  <span className="text-sm text-[#665348]">
+                    {listing.views} views
                   </span>
                 </div>
 
@@ -382,18 +338,7 @@ export default function EquipmentDetailsPage() {
                   />
 
                   <span className="text-sm text-[#665348]">
-                    Approved equipment
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <Package
-                    className="shrink-0 text-orange-600"
-                    size={20}
-                  />
-
-                  <span className="text-sm text-[#665348]">
-                    {equipment.availableQuantity} items available
+                    Verified listing
                   </span>
                 </div>
               </div>
@@ -408,18 +353,18 @@ export default function EquipmentDetailsPage() {
 
                   <div>
                     <h2 className="font-semibold text-emerald-800">
-                      Equipment Available
+                      Listing Available
                     </h2>
 
                     <p className="mt-1 text-sm text-emerald-700">
-                      This equipment is approved and listed on Rentora.
+                      This listing is approved and available on BazarLoop.
                     </p>
                   </div>
                 </div>
               </div>
 
               {/* ====================================== */}
-              {/* BOOKING FORM */}
+              {/* PURCHASE FORM */}
               {/* ====================================== */}
 
               <div className="mt-8 border-t border-[#eee5dc] pt-8">
@@ -427,27 +372,27 @@ export default function EquipmentDetailsPage() {
                 <div className="mb-6">
                   <span className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-4 py-2 text-xs font-semibold text-orange-700">
                     <ClipboardList size={15} />
-                    Rental Booking
+                    Secure Purchase
                   </span>
 
                   <h2 className="mt-4 text-2xl font-bold text-[#442719]">
-                    Book This Equipment
+                    Purchase This Listing
                   </h2>
 
                   <p className="mt-2 text-sm leading-6 text-[#806b5e]">
-                    Select your rental dates and provide delivery information.
+                    Provide your shipping address to place your order.
                   </p>
                 </div>
 
-                {/* Booking Error */}
-                {bookingError && (
+                {/* Order Error */}
+                {orderError && (
                   <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    {bookingError}
+                    {orderError}
                   </div>
                 )}
 
-                {/* Booking Success */}
-                {bookingSuccess && (
+                {/* Order Success */}
+                {orderSuccess && (
                   <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                     <div className="flex items-start gap-3">
                       <CheckCircle2
@@ -457,23 +402,23 @@ export default function EquipmentDetailsPage() {
 
                       <div className="w-full">
                         <p className="text-sm font-semibold text-emerald-800">
-                          Booking Created
+                          Order Created
                         </p>
 
                         <p className="mt-1 text-sm leading-6 text-emerald-700">
-                          {bookingSuccess}
+                          {orderSuccess}
                         </p>
 
-                        {pendingBookingId && bookingError && (
+                        {pendingOrderId && orderError && (
                           <button
                             type="button"
                             onClick={() => {
-                              void handlePayment(pendingBookingId);
+                              void handlePayment(pendingOrderId);
                             }}
-                            disabled={bookingLoading}
+                            disabled={orderLoading}
                             className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            {bookingLoading ? (
+                            {orderLoading ? (
                               <>
                                 <RefreshCw
                                   size={16}
@@ -491,10 +436,10 @@ export default function EquipmentDetailsPage() {
                         )}
 
                         <Link
-                          href="/dashboard/my-rentals"
+                          href="/dashboard/my-orders"
                           className="mt-3 block text-sm font-semibold text-emerald-800 underline"
                         >
-                          View My Rentals
+                          View My Orders
                         </Link>
                       </div>
                     </div>
@@ -502,119 +447,21 @@ export default function EquipmentDetailsPage() {
                 )}
 
                 <form
-                  onSubmit={handleBooking}
+                  onSubmit={handleOrder}
                   className="space-y-5"
                 >
 
-                  {/* Rental Dates */}
-                  <div className="grid gap-5 sm:grid-cols-2">
-
-                    <div>
-                      <label
-                        htmlFor="startDate"
-                        className="mb-2 block text-sm font-semibold text-[#665348]"
-                      >
-                        Start Date
-                      </label>
-
-                      <input
-                        id="startDate"
-                        type="date"
-                        min={getTodayDate()}
-                        value={startDate}
-                        onChange={(event) => {
-                          setStartDate(event.target.value);
-                          setBookingError(null);
-                        }}
-                        required
-                        className="w-full rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="endDate"
-                        className="mb-2 block text-sm font-semibold text-[#665348]"
-                      >
-                        End Date
-                      </label>
-
-                      <input
-                        id="endDate"
-                        type="date"
-                        min={startDate || getTodayDate()}
-                        value={endDate}
-                        onChange={(event) => {
-                          setEndDate(event.target.value);
-                          setBookingError(null);
-                        }}
-                        required
-                        className="w-full rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Quantity */}
-                  <div>
-                    <label
-                      htmlFor="quantity"
-                      className="mb-2 block text-sm font-semibold text-[#665348]"
-                    >
-                      Quantity
-                    </label>
-
-                    <input
-                      id="quantity"
-                      type="number"
-                      min={1}
-                      max={equipment.availableQuantity}
-                      value={quantity}
-                      onChange={(event) => {
-                        setQuantity(Number(event.target.value));
-                        setBookingError(null);
-                      }}
-                      required
-                      className="w-full rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500"
-                    />
-
-                    <p className="mt-2 text-xs text-[#806b5e]">
-                      Maximum listed quantity: {equipment.availableQuantity}
-                    </p>
-                  </div>
-
-                  {/* Contact Phone */}
-                  <div>
-                    <label
-                      htmlFor="phone"
-                      className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#665348]"
-                    >
-                      <Phone size={16} className="text-orange-600" />
-                      Contact Phone
-                    </label>
-
-                    <input
-                      id="phone"
-                      type="tel"
-                      value={phone}
-                      onChange={(event) => {
-                        setPhone(event.target.value);
-                        setBookingError(null);
-                      }}
-                      placeholder="Enter your contact number"
-                      required
-                      maxLength={30}
-                      className="w-full rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500"
-                    />
-                  </div>
-
-                  {/* Delivery Address */}
+                  {/* Shipping Address */}
                   <div>
                     <label
                       htmlFor="address"
                       className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#665348]"
                     >
-                      <MapPinned size={16} className="text-orange-600" />
-                      Delivery Address
+                      <MapPinned
+                        size={16}
+                        className="text-orange-600"
+                      />
+                      Shipping Address
                     </label>
 
                     <textarea
@@ -622,60 +469,37 @@ export default function EquipmentDetailsPage() {
                       value={address}
                       onChange={(event) => {
                         setAddress(event.target.value);
-                        setBookingError(null);
+                        setOrderError(null);
                       }}
-                      placeholder="Enter your complete delivery address"
+                      placeholder="Enter your complete shipping address"
                       required
                       minLength={5}
                       maxLength={500}
-                      rows={3}
-                      className="w-full resize-y rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500"
-                    />
-                  </div>
-
-                  {/* Additional Notes */}
-                  <div>
-                    <label
-                      htmlFor="notes"
-                      className="mb-2 block text-sm font-semibold text-[#665348]"
-                    >
-                      Additional Notes
-                      <span className="ml-2 font-normal text-[#a18f82]">
-                        (Optional)
-                      </span>
-                    </label>
-
-                    <textarea
-                      id="notes"
-                      value={notes}
-                      onChange={(event) => setNotes(event.target.value)}
-                      placeholder="Any special instructions or requirements..."
-                      maxLength={1000}
-                      rows={3}
-                      className="w-full resize-y rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500"
+                      rows={4}
+                      disabled={!!pendingOrderId}
+                      className="w-full resize-y rounded-xl border border-[#eee5dc] bg-[#faf7f2] px-4 py-3 text-sm text-[#442719] outline-none transition focus:border-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
 
                   {/* Price Notice */}
                   <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
                     <p className="text-sm font-semibold text-orange-800">
-                      Rental Price: ৳
-                      {equipment.pricePerDay.toLocaleString("en-BD")} /{" "}
-                      {equipment.rentalType}
+                      Order Total: ৳
+                      {listing.price.toLocaleString("en-BD")}
                     </p>
 
                     <p className="mt-2 text-xs leading-5 text-orange-700">
-                      Final rental amount will be calculated securely by the server based on rental duration and quantity.
+                      Your order amount will be verified securely by the server. Payment will be processed through Stripe.
                     </p>
                   </div>
 
                   {/* Submit */}
                   <button
                     type="submit"
-                    disabled={bookingLoading || !!pendingBookingId}
+                    disabled={orderLoading || !!pendingOrderId}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-4 font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {bookingLoading ? (
+                    {orderLoading ? (
                       <>
                         <RefreshCw
                           size={18}
@@ -686,25 +510,25 @@ export default function EquipmentDetailsPage() {
                     ) : (
                       <>
                         <ClipboardList size={18} />
-                        Book & Pay Now
+                        Place Order & Pay
                       </>
                     )}
                   </button>
 
                   <p className="text-center text-xs leading-5 text-[#806b5e]">
-                    You will be redirected to Stripe's secure Checkout page. Your booking will be confirmed only after successful payment verification.
+                    You will be redirected to Stripe&apos;s secure Checkout page. Your order will be confirmed only after successful payment verification.
                   </p>
 
                 </form>
               </div>
 
-              {/* Explore More Equipment */}
+              {/* Explore More Listings */}
               <Link
                 href="/all-equipment"
                 className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl border border-[#eee5dc] bg-white px-6 py-4 font-semibold text-[#806b5e] transition hover:border-orange-300 hover:text-orange-600"
               >
                 <ArrowLeft size={18} />
-                Explore More Equipment
+                Explore More Listings
               </Link>
 
             </div>

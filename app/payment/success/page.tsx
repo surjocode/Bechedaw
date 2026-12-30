@@ -22,13 +22,9 @@ function PaymentSuccessContent() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#faf7f2] px-5 py-12">
       <div className="w-full max-w-lg rounded-3xl border border-[#eee5dc] bg-white p-8 text-center shadow-sm sm:p-10">
-
         {/* Success Icon */}
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100">
-          <CheckCircle2
-            size={42}
-            className="text-emerald-600"
-          />
+          <CheckCircle2 size={42} className="text-emerald-600" />
         </div>
 
         {/* Heading */}
@@ -37,8 +33,8 @@ function PaymentSuccessContent() {
         </h1>
 
         <p className="mt-4 text-sm leading-7 text-[#806b5e]">
-          Thank you for your payment. Stripe has redirected you back to Rentora.
-          Your payment is being verified securely.
+          Thank you for your payment. Stripe has redirected you back to
+          BazarLoop. Your payment is being verified securely.
         </p>
 
         {/* Confirmation Pending */}
@@ -55,8 +51,9 @@ function PaymentSuccessContent() {
               </h2>
 
               <p className="mt-2 text-sm leading-6 text-amber-700">
-                Your booking will be confirmed after our backend verifies the
-                payment through Stripe webhook. Please check My Rentals shortly.
+                Your order will be confirmed after our backend verifies
+                the payment through the Stripe webhook. Please check
+                My Orders shortly.
               </p>
             </div>
           </div>
@@ -75,23 +72,22 @@ function PaymentSuccessContent() {
           </div>
         )}
 
-        {/* My Rentals */}
+        {/* My Orders */}
         <Link
-          href="/dashboard/my-rentals"
+          href="/dashboard/my-orders"
           className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-4 font-semibold text-white transition hover:bg-orange-700"
         >
-          View My Rentals
+          View My Orders
           <ArrowRight size={18} />
         </Link>
 
-        {/* Explore Equipment */}
+        {/* Explore Listings */}
         <Link
           href="/all-equipment"
           className="mt-4 inline-block text-sm font-semibold text-[#806b5e] transition hover:text-orange-600"
         >
-          Continue Exploring Equipment
+          Continue Exploring
         </Link>
-
       </div>
     </main>
   );
