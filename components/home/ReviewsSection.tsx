@@ -16,7 +16,7 @@ export interface Review {
   customerImage?: string;
   rating: number;
   comment: string;
-  equipmentName?: string;
+  productName?: string;
 }
 
 interface ReviewsSectionProps {
@@ -68,7 +68,7 @@ export default function ReviewsSection({
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2 text-sm font-semibold text-foreground">
             <Sparkles size={16} />
-            Customer Feedback
+            Community Feedback
           </span>
 
           <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -77,8 +77,8 @@ export default function ReviewsSection({
           </h2>
 
           <p className="mt-5 text-base leading-8 text-muted-foreground sm:text-lg">
-            Discover what customers have to say about their equipment
-            rental experiences with Rentora.
+            Discover what buyers and sellers have to say about their
+            marketplace experiences with BazarLoop.
           </p>
         </motion.div>
 
@@ -143,15 +143,15 @@ export default function ReviewsSection({
                     &ldquo;{review.comment}&rdquo;
                   </blockquote>
 
-                  {/* Equipment Name */}
-                  {review.equipmentName && (
+                  {/* Product Name */}
+                  {review.productName && (
                     <div className="mt-5 inline-flex w-fit max-w-full items-center rounded-lg bg-secondary px-3 py-2 text-xs font-semibold text-foreground">
                       <span className="mr-1.5 shrink-0">
-                        Equipment:
+                        Product:
                       </span>
 
                       <span className="truncate">
-                        {review.equipmentName}
+                        {review.productName}
                       </span>
                     </div>
                   )}
@@ -179,7 +179,7 @@ export default function ReviewsSection({
                       </h3>
 
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Customer Review
+                        Community Review
                       </p>
                     </div>
                   </div>
@@ -209,7 +209,8 @@ export default function ReviewsSection({
 
             <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted-foreground">
               Customer feedback will appear here once reviews are
-              submitted. Be among the first to share your experience.
+              submitted. Be among the first to share your BazarLoop
+              experience.
             </p>
           </motion.div>
         )}

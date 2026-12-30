@@ -9,6 +9,7 @@ import {
   Package,
   MapPin,
   Eye,
+  Tag,
 } from "lucide-react";
 
 import type { Listing } from "@/services/listing.service";
@@ -37,20 +38,20 @@ export default function FeaturedEquipment({
         >
           <div>
             <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2 text-xs font-bold tracking-wider text-foreground">
-              <Package size={15} />
-              TOP PICKS FOR YOU
+              <Tag size={15} />
+              HANDPICKED FOR YOU
             </span>
 
             <h2 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl lg:text-5xl">
               Featured{" "}
               <span className="text-muted-foreground">
-                Listings
+                Products
               </span>
             </h2>
 
             <p className="mt-4 max-w-xl text-sm leading-7 text-muted-foreground sm:text-base">
-              Discover great deals on pre-owned products.
-              Find quality items at affordable prices.
+              Explore handpicked pre-owned products from our community.
+              Discover quality items and amazing deals at affordable prices.
             </p>
           </div>
 
@@ -58,7 +59,7 @@ export default function FeaturedEquipment({
             href="/all-equipment"
             className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-bold text-foreground shadow-sm transition-all duration-300 hover:border-ring hover:bg-secondary"
           >
-            View All Listings
+            View All Products
             <ArrowRight
               size={17}
               className="transition-transform duration-300 group-hover:translate-x-1"
@@ -159,19 +160,19 @@ export default function FeaturedEquipment({
             </div>
 
             <h3 className="text-xl font-bold text-foreground">
-              No Featured Listings Yet
+              No Featured Products Yet
             </h3>
 
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
               There are no featured products available right now.
-              Explore all listings to discover more products.
+              Explore our marketplace to discover more great deals.
             </p>
 
             <Link
               href="/all-equipment"
               className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground transition hover:opacity-85"
             >
-              Explore Listings
+              Explore Products
               <ArrowRight size={17} />
             </Link>
           </div>

@@ -5,9 +5,9 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   Search,
-  CalendarCheck,
-  CreditCard,
-  Truck,
+  Eye,
+  MessageCircle,
+  ShoppingBag,
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
@@ -15,31 +15,31 @@ import {
 const steps = [
   {
     number: "01",
-    title: "Find Equipment",
+    title: "Find Products",
     description:
-      "Explore our wide collection and discover the right equipment for your project.",
+      "Explore different categories and discover quality pre-owned products that match your needs.",
     icon: Search,
   },
   {
     number: "02",
-    title: "Choose Your Dates",
+    title: "Explore Details",
     description:
-      "Select your preferred rental dates and check equipment availability.",
-    icon: CalendarCheck,
+      "Check product photos, condition, price, and location before making your decision.",
+    icon: Eye,
   },
   {
     number: "03",
-    title: "Book & Pay",
+    title: "Contact Seller",
     description:
-      "Confirm your rental booking and complete your payment securely.",
-    icon: CreditCard,
+      "Connect with the seller, ask questions, and discuss the product before buying.",
+    icon: MessageCircle,
   },
   {
     number: "04",
-    title: "Get Your Equipment",
+    title: "Buy & Enjoy",
     description:
-      "Receive your equipment and get started with your project confidently.",
-    icon: Truck,
+      "Complete your purchase and give a quality pre-owned product a new home.",
+    icon: ShoppingBag,
   },
 ];
 
@@ -94,13 +94,14 @@ export default function HowItWorks() {
 
           <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
             How Does{" "}
-            <span className="text-foreground">Rentora</span>{" "}
+            <span className="text-foreground">BazarLoop</span>{" "}
             Work?
           </h2>
 
           <p className="mt-5 text-base leading-8 text-muted-foreground sm:text-lg">
-            Getting the right equipment is easier than ever. Follow these
-            four simple steps and focus on what matters most — your project.
+            Buying and selling pre-owned products has never been easier.
+            Follow these four simple steps and enjoy a smarter marketplace
+            experience.
           </p>
         </motion.div>
 
@@ -174,14 +175,14 @@ export default function HowItWorks() {
           className="mt-14 text-center"
         >
           <p className="mb-5 text-sm font-medium text-muted-foreground">
-            Ready to find the right equipment for your next project?
+            Ready to discover amazing deals in your community?
           </p>
 
           <Link
             href="/all-equipment"
             className="group inline-flex items-center gap-2 rounded-xl bg-primary px-7 py-4 text-sm font-bold text-primary-foreground shadow-lg shadow-foreground/10 transition-all duration-300 hover:-translate-y-1 hover:bg-secondary hover:text-foreground"
           >
-            Start Renting Now
+            Explore Marketplace
             <ArrowRight
               size={18}
               className="transition-transform duration-300 group-hover:translate-x-1"

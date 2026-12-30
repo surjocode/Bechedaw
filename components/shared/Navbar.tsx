@@ -1,7 +1,6 @@
 
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
@@ -15,13 +14,15 @@ import {
   LogIn,
   UserPlus,
   ChevronRight,
+  ShoppingBag,
+  Repeat2,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { authClient } from "@/lib/auth-client";
 
 const navLinks = [
   { name: "Home", href: "/" },
-  { name: "All Equipment", href: "/all-equipment" },
+  { name: "Browse Listings", href: "/all-equipment" },
   { name: "About Us", href: "/#about" },
   { name: "How It Works", href: "/#how-it-works" },
   { name: "Contact", href: "/#contact" },
@@ -90,21 +91,26 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/90 shadow-sm backdrop-blur-2xl transition-colors duration-300">
       <nav className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        {/* Logo */}
+
+        {/* BazarLoop Logo */}
         <Link
           href="/"
-          aria-label="Rentora Home"
-          className="group flex h-16 w-48 shrink-0 items-center justify-start transition-transform duration-300 hover:scale-[1.03] sm:w-52"
+          aria-label="BazarLoop Home"
+          className="group flex shrink-0 items-center gap-2 transition-transform duration-300 hover:scale-[1.03]"
           onClick={closeMenu}
         >
-          <Image
-            src="/images/equipment-logo.png"
-            alt="Rentora Logo"
-            width={208}
-            height={80}
-            priority
-            className="h-full w-full object-contain object-left"
-          />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
+            <ShoppingBag size={25} strokeWidth={2.2} />
+          </div>
+
+          <div className="flex flex-col">
+            <span className="text-2xl font-black tracking-tight text-foreground">
+              Bazar<span className="text-primary">Loop</span>
+            </span>
+            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground">
+              BUY • SELL • REPEAT
+            </span>
+          </div>
         </Link>
 
         {/* Desktop Navigation */}
@@ -122,11 +128,12 @@ export default function Navbar() {
 
         {/* Desktop Actions */}
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
+
           {/* Search */}
           <Link
             href="/all-equipment"
-            aria-label="Search equipment"
-            title="Search Equipment"
+            aria-label="Search listings"
+            title="Search Listings"
             className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-all duration-300 hover:bg-secondary"
           >
             <Search size={19} />
@@ -145,9 +152,9 @@ export default function Navbar() {
             className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all duration-300 hover:bg-secondary"
           >
             {mounted && isDark ? (
-              <Sun size={19} className="transition-transform duration-300" />
+              <Sun size={19} />
             ) : (
-              <Moon size={19} className="transition-transform duration-300" />
+              <Moon size={19} />
             )}
           </button>
 
@@ -188,6 +195,7 @@ export default function Navbar() {
 
         {/* Mobile Actions */}
         <div className="flex items-center gap-2 lg:hidden">
+
           {/* Mobile Theme Toggle */}
           <button
             type="button"
@@ -199,7 +207,11 @@ export default function Navbar() {
             }
             className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all duration-300 hover:bg-secondary"
           >
-            {mounted && isDark ? <Sun size={20} /> : <Moon size={20} />}
+            {mounted && isDark ? (
+              <Sun size={20} />
+            ) : (
+              <Moon size={20} />
+            )}
           </button>
 
           {/* Mobile Menu Toggle */}
@@ -227,6 +239,7 @@ export default function Navbar() {
       >
         <div className="min-h-0">
           <div className="border-t border-border bg-background px-4 pb-6 pt-4">
+
             {/* Mobile Navigation Links */}
             <div className="flex flex-col gap-2">
               {navLinks.map((link) => (
@@ -278,14 +291,14 @@ export default function Navbar() {
               </div>
             )}
 
-            {/* Explore Equipment */}
+            {/* Explore Listings */}
             <Link
               href="/all-equipment"
               onClick={closeMenu}
               className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3.5 text-sm font-bold text-foreground transition-all duration-300 hover:opacity-80"
             >
-              <Search size={17} />
-              Explore All Equipment
+              <Repeat2 size={17} />
+              Explore All Listings
             </Link>
           </div>
         </div>

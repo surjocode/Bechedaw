@@ -1,4 +1,5 @@
-import { LoaderCircle, Wrench } from "lucide-react";
+
+import { LoaderCircle, ShoppingBag } from "lucide-react";
 
 export default function Loading() {
   return (
@@ -6,16 +7,16 @@ export default function Loading() {
       <div className="flex flex-col items-center text-center">
         {/* Logo */}
         <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#442719] text-white shadow-lg">
-          <Wrench size={32} />
+          <ShoppingBag size={32} />
         </div>
 
         {/* Brand Name */}
         <h1 className="text-3xl font-bold tracking-tight text-[#442719]">
-          Rentora
+          BazarLoop
         </h1>
 
         <p className="mt-2 text-sm text-[#806b5e]">
-          Rent Smarter. Do More.
+          Buy Smart. Sell Easy. Keep It Circular.
         </p>
 
         {/* Loading Spinner */}

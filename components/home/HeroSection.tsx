@@ -11,29 +11,29 @@ import {
   Headset,
   Wallet,
   Zap,
-  PackageCheck,
+  ShoppingBag,
 } from "lucide-react";
 
 const trustFeatures = [
   {
     icon: ShieldCheck,
     title: "Secure",
-    subtitle: "Payments",
+    subtitle: "Transactions",
   },
   {
     icon: BadgeCheck,
     title: "Verified",
-    subtitle: "Owners",
+    subtitle: "Sellers",
   },
   {
     icon: Headset,
-    title: "24/7",
+    title: "Helpful",
     subtitle: "Support",
   },
   {
     icon: Wallet,
-    title: "Affordable",
-    subtitle: "Prices",
+    title: "Budget",
+    subtitle: "Friendly",
   },
 ];
 
@@ -45,7 +45,7 @@ export default function HeroSection() {
       <div
         className="absolute inset-0 -z-30 bg-cover bg-center bg-no-repeat"
         style={{
-          backgroundImage: "url('/images/hero-equipment.jpg.png')",
+          backgroundImage: "url('/images/hero-marketplace.png')",
         }}
       />
 
@@ -84,25 +84,25 @@ export default function HeroSection() {
               size={19}
               className="fill-[#ea580c] text-[#ea580c] dark:fill-orange-400 dark:text-orange-400"
             />
-            Smart & Reliable Equipment Rentals
+            Your Community Buy & Sell Marketplace
           </div>
 
           {/* Heading */}
           <h1 className="text-5xl leading-[1.08] font-black tracking-[-0.045em] text-[#442719] sm:text-6xl lg:text-[76px] dark:text-white">
-            Rent the Right
+            Buy Smart.
             <br />
-            Equipment,
+            Sell Easy.
             <br />
             <span className="text-[#ea580c]">
-              Do More.
+              Live Better.
             </span>
           </h1>
 
           {/* Description */}
           <p className="mt-7 max-w-[550px] text-base leading-8 font-medium text-[#5d514a] sm:text-lg dark:text-slate-300">
-            Find and rent high-quality equipment for construction,
-            photography, events and more. Save money, work smarter,
-            and get things done with Rentora.
+            Discover great deals on pre-owned products or give your
+            unused items a new home. Buy and sell with confidence
+            in your trusted community marketplace.
           </p>
 
           {/* CTA Buttons */}
@@ -114,7 +114,7 @@ export default function HeroSection() {
               className="group inline-flex items-center justify-center gap-2.5 rounded-full bg-[#ea580c] px-7 py-4 text-sm font-bold text-white shadow-lg shadow-orange-900/20 transition-all duration-300 hover:-translate-y-1 hover:bg-[#c2410c] hover:shadow-xl"
             >
               <Search size={19} />
-              Browse Equipment
+              Explore Products
               <ArrowRight
                 size={19}
                 className="transition-transform duration-300 group-hover:translate-x-1"
@@ -126,8 +126,8 @@ export default function HeroSection() {
               href="/register"
               className="group inline-flex items-center justify-center gap-2.5 rounded-full border-2 border-[#442719]/25 bg-white/75 px-7 py-4 text-sm font-bold text-[#442719] shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-[#ea580c] hover:bg-[#442719] hover:text-white dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:border-orange-500 dark:hover:bg-[#ea580c]"
             >
-              <PackageCheck size={19} />
-              Become an Owner
+              <ShoppingBag size={19} />
+              Start Selling
               <ArrowRight
                 size={18}
                 className="transition-transform duration-300 group-hover:translate-x-1"
@@ -161,6 +161,7 @@ export default function HeroSection() {
                     <p className="text-sm font-bold text-[#442719] dark:text-white">
                       {feature.title}
                     </p>
+
                     <p className="text-xs font-medium text-[#74675f] dark:text-slate-400">
                       {feature.subtitle}
                     </p>

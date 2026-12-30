@@ -1,5 +1,6 @@
+
 import Link from "next/link";
-import { Home, Search, Wrench } from "lucide-react";
+import { Home, Search, ShoppingBag } from "lucide-react";
 
 export default function NotFound() {
   return (
@@ -7,7 +8,7 @@ export default function NotFound() {
       <div className="w-full max-w-lg rounded-3xl border border-[#eee5dc] bg-white p-8 text-center shadow-lg sm:p-12">
         {/* Brand Icon */}
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl bg-[#442719] text-white shadow-md">
-          <Wrench size={38} />
+          <ShoppingBag size={38} />
         </div>
 
         {/* 404 */}
@@ -21,7 +22,7 @@ export default function NotFound() {
 
         <p className="mt-4 text-sm leading-7 text-[#806b5e] sm:text-base">
           Oops! The page you are looking for does not exist or may have been
-          moved. Let&apos;s get you back on track.
+          moved. Let&apos;s help you find something better.
         </p>
 
         {/* Buttons */}
@@ -39,15 +40,15 @@ export default function NotFound() {
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#e8ded4] px-6 py-3 font-semibold text-[#442719] transition hover:bg-[#faf7f2]"
           >
             <Search size={18} />
-            Explore Equipment
+            Explore Products
           </Link>
         </div>
 
         {/* Brand Footer */}
         <div className="mt-10 border-t border-[#eee5dc] pt-6">
-          <p className="text-lg font-bold text-[#442719]">Rentora</p>
+          <p className="text-lg font-bold text-[#442719]">BazarLoop</p>
           <p className="mt-1 text-xs text-[#806b5e]">
-            Rent Smarter. Do More.
+            Buy Smart. Sell Easy. Keep It Circular.
           </p>
         </div>
       </div>

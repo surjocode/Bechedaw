@@ -1,7 +1,8 @@
+
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, RefreshCcw, Home } from "lucide-react";
+import { AlertTriangle, RefreshCcw, Home, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 
 interface ErrorProps {
@@ -11,7 +12,7 @@ interface ErrorProps {
 
 export default function ErrorPage({ error, reset }: ErrorProps) {
   useEffect(() => {
-    console.error("Rentora Application Error:", error);
+    console.error("BazarLoop Application Error:", error);
   }, [error]);
 
   return (
@@ -29,12 +30,13 @@ export default function ErrorPage({ error, reset }: ErrorProps) {
 
         <p className="mt-4 text-sm leading-7 text-[#806b5e] sm:text-base">
           We are sorry! Something unexpected happened while loading this page.
-          Please try again.
+          Please try again. Your shopping experience matters to us.
         </p>
 
         {/* Error Actions */}
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <button
+            type="button"
             onClick={() => reset()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white transition hover:bg-orange-700"
           >
@@ -53,9 +55,13 @@ export default function ErrorPage({ error, reset }: ErrorProps) {
 
         {/* Brand */}
         <div className="mt-10 border-t border-[#eee5dc] pt-6">
-          <p className="text-lg font-bold text-[#442719]">Rentora</p>
+          <div className="flex items-center justify-center gap-2">
+            <ShoppingBag size={19} className="text-orange-600" />
+            <p className="text-lg font-bold text-[#442719]">BazarLoop</p>
+          </div>
+
           <p className="mt-1 text-xs text-[#806b5e]">
-            Rent Smarter. Do More.
+            Buy Smart. Sell Easy. Keep It Circular.
           </p>
         </div>
       </div>

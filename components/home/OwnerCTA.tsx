@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Wrench,
+  Store,
   Wallet,
   Users,
   TrendingUp,
@@ -14,10 +14,10 @@ import {
 } from "lucide-react";
 
 const benefits = [
-  "List your equipment easily",
-  "Reach more potential customers",
-  "Manage rental requests in one place",
-  "Earn from equipment you already own",
+  "List your products easily",
+  "Reach more potential buyers",
+  "Manage your listings in one place",
+  "Earn money from items you no longer need",
 ];
 
 const features = [
@@ -25,25 +25,25 @@ const features = [
     icon: Wallet,
     title: "Extra Income",
     description:
-      "Turn your unused equipment into a potential source of extra income.",
+      "Turn your unused products into an opportunity to earn extra money.",
   },
   {
     icon: Users,
-    title: "More Customers",
+    title: "Reach More Buyers",
     description:
-      "Connect with people who are looking for equipment to rent.",
+      "Connect with people in your community who are looking for your products.",
   },
   {
     icon: TrendingUp,
     title: "Grow Your Business",
     description:
-      "Expand your rental opportunities through the Rentora platform.",
+      "Build your customer base and grow your selling opportunities through BazarLoop.",
   },
   {
-    icon: Wrench,
+    icon: Store,
     title: "Easy Management",
     description:
-      "Manage your equipment listings and rental activities conveniently.",
+      "Manage your product listings and keep track of your selling activities conveniently.",
   },
 ];
 
@@ -100,12 +100,12 @@ export default function OwnerCTA() {
               {/* Badge */}
               <span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 text-sm font-semibold text-primary-foreground">
                 <Sparkles size={16} />
-                Become an Equipment Owner
+                Become a BazarLoop Seller
               </span>
 
               {/* Heading */}
               <h2 className="mt-7 text-3xl leading-tight font-extrabold tracking-tight text-primary-foreground sm:text-4xl lg:text-5xl">
-                Turn Your Equipment
+                Turn Your Unused Items
                 <span className="mt-2 block text-primary-foreground/80">
                   Into Extra Income
                 </span>
@@ -113,9 +113,9 @@ export default function OwnerCTA() {
 
               {/* Description */}
               <p className="mt-6 max-w-xl text-base leading-8 text-primary-foreground/75">
-                Have equipment sitting unused? List it on Rentora,
-                connect with people who need it, and explore new
-                opportunities to earn from the equipment you own.
+                Have products you no longer use? List them on BazarLoop,
+                connect with potential buyers, and turn your unused items
+                into extra income through our community marketplace.
               </p>
 
               {/* Benefits */}
@@ -150,7 +150,7 @@ export default function OwnerCTA() {
                   href="/register"
                   className="group inline-flex items-center gap-3 rounded-xl bg-primary-foreground px-7 py-4 text-sm font-bold text-primary shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-1 hover:bg-secondary hover:text-foreground"
                 >
-                  Start Listing Equipment
+                  Start Selling Today
 
                   <ArrowRight
                     size={19}
@@ -159,7 +159,7 @@ export default function OwnerCTA() {
                 </Link>
 
                 <p className="mt-5 text-xs leading-6 text-primary-foreground/65">
-                  Join Rentora and explore new rental opportunities.
+                  Join BazarLoop and start your selling journey today.
                 </p>
               </div>
             </motion.div>

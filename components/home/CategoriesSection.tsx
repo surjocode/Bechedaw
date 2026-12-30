@@ -6,15 +6,16 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   Shapes,
+  BookOpen,
   Camera,
-  HardHat,
-  Wrench,
-  Drill,
-  Tent,
-  Truck,
-  Tractor,
-  Speaker,
+  Shirt,
+  Smartphone,
   Laptop,
+  Home,
+  Armchair,
+  Bike,
+  Gamepad2,
+  ShoppingBag,
   Package,
 } from "lucide-react";
 
@@ -27,40 +28,64 @@ interface CategoriesSectionProps {
 const getCategoryIcon = (category: string) => {
   const name = category.toLowerCase();
 
-  if (name.includes("construction") || name.includes("building")) {
-    return HardHat;
+  if (name.includes("book") || name.includes("education")) {
+    return BookOpen;
   }
 
   if (name.includes("camera") || name.includes("photography")) {
     return Camera;
   }
 
-  if (name.includes("tool") || name.includes("repair")) {
-    return Wrench;
+  if (
+    name.includes("cloth") ||
+    name.includes("fashion") ||
+    name.includes("apparel")
+  ) {
+    return Shirt;
   }
 
-  if (name.includes("drill") || name.includes("machine")) {
-    return Drill;
+  if (
+    name.includes("phone") ||
+    name.includes("mobile") ||
+    name.includes("smartphone")
+  ) {
+    return Smartphone;
   }
 
-  if (name.includes("event") || name.includes("party")) {
-    return Tent;
-  }
-
-  if (name.includes("vehicle") || name.includes("transport")) {
-    return Truck;
-  }
-
-  if (name.includes("farm") || name.includes("agriculture")) {
-    return Tractor;
-  }
-
-  if (name.includes("audio") || name.includes("sound")) {
-    return Speaker;
-  }
-
-  if (name.includes("computer") || name.includes("electronic")) {
+  if (
+    name.includes("computer") ||
+    name.includes("laptop") ||
+    name.includes("electronic")
+  ) {
     return Laptop;
+  }
+
+  if (
+    name.includes("home") ||
+    name.includes("kitchen") ||
+    name.includes("appliance")
+  ) {
+    return Home;
+  }
+
+  if (name.includes("furniture") || name.includes("decor")) {
+    return Armchair;
+  }
+
+  if (
+    name.includes("bike") ||
+    name.includes("bicycle") ||
+    name.includes("vehicle")
+  ) {
+    return Bike;
+  }
+
+  if (name.includes("game") || name.includes("gaming")) {
+    return Gamepad2;
+  }
+
+  if (name.includes("accessory") || name.includes("lifestyle")) {
+    return ShoppingBag;
   }
 
   return Package;
@@ -97,8 +122,8 @@ export default function CategoriesSection({
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-            Discover quality pre-owned products across different categories.
-            Explore and find exactly what you need.
+            Discover great deals on pre-owned products across different
+            categories. Find what you need and give quality items a new home.
           </p>
 
           <div className="mx-auto mt-6 h-1 w-20 rounded-full bg-foreground" />
@@ -154,8 +179,8 @@ export default function CategoriesSection({
             </h3>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-              Categories will appear here once they are loaded from the database.
-              Please check back soon.
+              Categories will appear here once they are loaded from the
+              database. Please check back soon.
             </p>
           </div>
         )}
@@ -165,7 +190,7 @@ export default function CategoriesSection({
             href="/all-equipment"
             className="group inline-flex items-center gap-3 rounded-full bg-primary px-7 py-4 text-sm font-bold text-primary-foreground shadow-lg transition-all duration-300 hover:-translate-y-1 hover:opacity-85 hover:shadow-xl"
           >
-            Browse All Listings
+            Browse All Products
 
             <ArrowRight
               size={18}

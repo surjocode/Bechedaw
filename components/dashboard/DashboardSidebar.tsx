@@ -35,17 +35,19 @@ interface DashboardLink {
   icon: LucideIcon;
 }
 
+// USER LINKS
 const userLinks: DashboardLink[] = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { name: "My Orders", href: "/dashboard/my-rentals", icon: Package },
   { name: "Wishlist", href: "/dashboard/favorites", icon: Heart },
-  { name: "Profile", href: "/dashboard/profile", icon: UserRound },
+  { name: "My Profile", href: "/dashboard/profile", icon: UserRound },
 ];
 
+// SELLER LINKS
 const sellerLinks: DashboardLink[] = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   {
-    name: "Add Listing",
+    name: "Add Product",
     href: "/dashboard/owner/add-equipment",
     icon: PlusCircle,
   },
@@ -57,10 +59,19 @@ const sellerLinks: DashboardLink[] = [
   { name: "My Profile", href: "/dashboard/profile", icon: UserRound },
 ];
 
+// ADMIN LINKS
 const adminLinks: DashboardLink[] = [
-  { name: "Dashboard Overview", href: "/dashboard/admin", icon: LayoutDashboard },
+  {
+    name: "Dashboard Overview",
+    href: "/dashboard/admin",
+    icon: LayoutDashboard,
+  },
   { name: "Manage Users", href: "/dashboard/admin/users", icon: Users },
-  { name: "Manage Listings", href: "/dashboard/admin/equipment", icon: Package },
+  {
+    name: "Manage Listings",
+    href: "/dashboard/admin/equipment",
+    icon: Package,
+  },
   {
     name: "Seller Applications",
     href: "/dashboard/admin/seller-applications",
@@ -176,6 +187,7 @@ export default function DashboardSidebar({
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
+        {/* MOBILE HEADER */}
         <div className="flex h-14 shrink-0 items-center justify-end border-b border-gray-200 px-4 lg:hidden">
           <button
             type="button"
@@ -187,6 +199,7 @@ export default function DashboardSidebar({
           </button>
         </div>
 
+        {/* USER PROFILE */}
         <div className="shrink-0 border-b border-gray-200 p-5">
           <div className="flex items-center gap-3">
             <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-orange-100 bg-orange-50">
@@ -225,6 +238,7 @@ export default function DashboardSidebar({
           </div>
         </div>
 
+        {/* NAVIGATION */}
         <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-6">
           <div>
             <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-400">
@@ -237,6 +251,7 @@ export default function DashboardSidebar({
           </div>
         </nav>
 
+        {/* LOGOUT */}
         <div className="shrink-0 border-t border-gray-200 p-4">
           <button
             type="button"
@@ -248,7 +263,7 @@ export default function DashboardSidebar({
           </button>
 
           <p className="mt-4 text-center text-xs text-gray-400">
-            © 2026 Bechedaw
+            © 2026 BazarLoop
           </p>
         </div>
       </aside>

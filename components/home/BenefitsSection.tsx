@@ -5,10 +5,10 @@ import { motion } from "framer-motion";
 import {
   ShieldCheck,
   Wallet,
-  Clock,
+  Search,
   BadgeCheck,
   Headphones,
-  RefreshCw,
+  Recycle,
   ArrowUpRight,
   Sparkles,
 } from "lucide-react";
@@ -16,39 +16,39 @@ import {
 const benefits = [
   {
     icon: ShieldCheck,
-    title: "Secure & Safe Rental",
+    title: "Safe & Secure Shopping",
     description:
-      "Enjoy a secure rental experience with protected bookings and reliable transactions.",
+      "Enjoy a safer marketplace experience with trusted sellers and secure transaction processes.",
   },
   {
     icon: Wallet,
-    title: "Affordable Pricing",
+    title: "Affordable Deals",
     description:
-      "Get the equipment you need without the high cost of purchasing expensive tools.",
+      "Discover quality pre-owned products at budget-friendly prices and save more on every purchase.",
   },
   {
-    icon: Clock,
-    title: "Flexible Rental Period",
+    icon: Search,
+    title: "Easy Product Discovery",
     description:
-      "Choose rental dates that fit your schedule and meet your project requirements.",
+      "Find the products you need with convenient browsing, categories, filters, and search options.",
   },
   {
     icon: BadgeCheck,
-    title: "Trusted Equipment Owners",
+    title: "Trusted Sellers",
     description:
-      "Explore equipment listings and make informed rental decisions with confidence.",
+      "Connect with verified sellers and explore product listings with greater confidence.",
   },
   {
     icon: Headphones,
-    title: "Customer Support",
+    title: "Community Support",
     description:
-      "Get assistance whenever you need help throughout your rental experience.",
+      "Get help and assistance whenever you need support during your buying and selling journey.",
   },
   {
-    icon: RefreshCw,
-    title: "Easy Booking Process",
+    icon: Recycle,
+    title: "Sustainable Shopping",
     description:
-      "Find equipment, select your dates, and manage your rentals in one convenient place.",
+      "Give pre-owned products a second life, reduce waste, and make more responsible shopping choices.",
   },
 ];
 
@@ -98,19 +98,20 @@ export default function BenefitsSection() {
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2 text-sm font-semibold text-foreground">
             <Sparkles size={16} />
-            Why Choose Rentora?
+            Why Choose BazarLoop?
           </span>
 
           <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
             Everything You Need,
             <span className="mt-2 block text-muted-foreground">
-              All in One Place
+              All in One Marketplace
             </span>
           </h2>
 
           <p className="mt-5 text-base leading-8 text-muted-foreground sm:text-lg">
-            We make equipment rental simple, affordable, and convenient.
-            Discover how Rentora helps you get more done with less effort.
+            We make buying and selling pre-owned products simple,
+            affordable, and convenient. Discover great deals,
+            connect with trusted sellers, and give products a second life.
           </p>
         </motion.div>
 
@@ -180,11 +181,11 @@ export default function BenefitsSection() {
           className="mt-14 text-center"
         >
           <p className="text-sm font-medium text-muted-foreground">
-            Rent smarter. Save more. Make every project count.
+            Buy smarter. Sell easier. Make every product count.
           </p>
 
           <p className="mt-2 text-lg font-extrabold text-foreground">
-            That&apos;s the Rentora experience.
+            That&apos;s the BazarLoop experience.
           </p>
         </motion.div>
       </div>
