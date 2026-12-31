@@ -3,20 +3,30 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Mail,
   LockKeyhole,
   User,
   ShieldCheck,
-  Wrench,
+  ShoppingBag,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const requestedRedirect = searchParams.get("redirect");
+
+  const redirectTo =
+    requestedRedirect &&
+    requestedRedirect.startsWith("/") &&
+    !requestedRedirect.startsWith("//")
+      ? requestedRedirect
+      : "/dashboard";
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,16 +36,6 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
-  const [redirectTo, setRedirectTo] = useState("/dashboard");
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const redirect = params.get("redirect");
-
-    if (redirect?.startsWith("/") && !redirect.startsWith("//")) {
-      setRedirectTo(redirect);
-    }
-  }, []);
 
   // Email Registration
   const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
@@ -106,7 +106,7 @@ export default function RegisterPage() {
           <div className="flex h-20 w-56 items-center justify-center rounded-xl bg-white px-4">
             <Image
               src="/images/equipment-logo.png"
-              alt="Rentora Logo"
+              alt="BazarLoop Logo"
               width={200}
               height={75}
               className="h-auto max-h-16 w-auto object-contain"
@@ -115,28 +115,33 @@ export default function RegisterPage() {
           </div>
 
           <h1 className="mt-8 text-4xl font-bold leading-tight">
-            Join the Rentora Community!
+            Join the BazarLoop Community!
           </h1>
 
           <p className="mt-5 text-sm leading-7 text-[#e8d9ce]">
-            Create your account and discover a smarter way to rent and manage
-            equipment.
+            Create your account and discover a smarter way to buy and
+            sell products. Find great deals, explore quality items,
+            and connect with trusted sellers.
           </p>
 
           <div className="mt-10 space-y-5">
             <div className="flex items-center gap-3">
               <ShieldCheck className="text-orange-400" size={22} />
-              <span className="text-sm">Secure Account Registration</span>
+              <span className="text-sm">
+                Secure Account Registration
+              </span>
             </div>
 
             <div className="flex items-center gap-3">
-              <Wrench className="text-orange-400" size={22} />
-              <span className="text-sm">Rent or List Equipment</span>
+              <ShoppingBag className="text-orange-400" size={22} />
+              <span className="text-sm">
+                Buy Products or Become a Seller
+              </span>
             </div>
           </div>
 
           <p className="mt-16 text-xs text-[#d7c2b3]">
-            Rent Smarter. Do More.
+            Buy Smart. Sell Easy.
           </p>
         </div>
 
@@ -145,7 +150,7 @@ export default function RegisterPage() {
           <div className="mb-7 flex justify-center md:hidden">
             <Image
               src="/images/equipment-logo.png"
-              alt="Rentora Logo"
+              alt="BazarLoop Logo"
               width={180}
               height={65}
               className="h-auto max-h-16 w-auto object-contain"
@@ -158,23 +163,34 @@ export default function RegisterPage() {
           </h2>
 
           <p className="mt-3 text-sm text-[#806b5e]">
-            Fill in your information to join Rentora.
+            Fill in your information to join BazarLoop.
           </p>
 
+          {/* Error Message */}
           {error && (
             <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">
               {error}
             </div>
           )}
 
+          {/* Registration Form */}
           <form onSubmit={handleRegister} className="mt-8 space-y-5">
+
+            {/* Full Name */}
             <div>
-              <label htmlFor="name" className="mb-2 block text-sm font-semibold text-[#442719]">
+              <label
+                htmlFor="name"
+                className="mb-2 block text-sm font-semibold text-[#442719]"
+              >
                 Full Name
               </label>
 
               <div className="relative">
-                <User size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]" />
+                <User
+                  size={19}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]"
+                />
+
                 <input
                   id="name"
                   name="name"
@@ -189,13 +205,21 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {/* Email */}
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-semibold text-[#442719]">
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-semibold text-[#442719]"
+              >
                 Email Address
               </label>
 
               <div className="relative">
-                <Mail size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]" />
+                <Mail
+                  size={19}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]"
+                />
+
                 <input
                   id="email"
                   name="email"
@@ -210,13 +234,21 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {/* Password */}
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-semibold text-[#442719]">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-semibold text-[#442719]"
+              >
                 Password
               </label>
 
               <div className="relative">
-                <LockKeyhole size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]" />
+                <LockKeyhole
+                  size={19}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]"
+                />
+
                 <input
                   id="password"
                   name="password"
@@ -236,13 +268,21 @@ export default function RegisterPage() {
               </p>
             </div>
 
+            {/* Confirm Password */}
             <div>
-              <label htmlFor="confirmPassword" className="mb-2 block text-sm font-semibold text-[#442719]">
+              <label
+                htmlFor="confirmPassword"
+                className="mb-2 block text-sm font-semibold text-[#442719]"
+              >
                 Confirm Password
               </label>
 
               <div className="relative">
-                <LockKeyhole size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]" />
+                <LockKeyhole
+                  size={19}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9a877a]"
+                />
+
                 <input
                   id="confirmPassword"
                   name="confirmPassword"
@@ -258,26 +298,39 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {/* Default Account Type */}
             <div className="rounded-xl border border-[#eee5dc] bg-[#faf7f2] p-4">
               <p className="text-sm font-semibold text-[#442719]">
-                Default Account Type: Customer
+                Default Account Type: User
               </p>
+
               <p className="mt-1 text-xs leading-5 text-[#806b5e]">
-                New accounts start with customer access. You can request
-                equipment owner access later.
+                New accounts start with user access. You can apply
+                to become a seller later from your dashboard.
               </p>
             </div>
 
+            {/* Terms */}
             <label className="flex items-start gap-2 text-sm text-[#665348]">
-              <input type="checkbox" name="terms" required className="mt-1 accent-orange-600" />
+              <input
+                type="checkbox"
+                name="terms"
+                required
+                className="mt-1 accent-orange-600"
+              />
+
               <span>
                 I agree to the{" "}
-                <Link href="/terms" className="font-semibold text-orange-600 hover:underline">
+                <Link
+                  href="/terms"
+                  className="font-semibold text-orange-600 hover:underline"
+                >
                   Terms and Conditions
                 </Link>.
               </span>
             </label>
 
+            {/* Register Button */}
             <button
               type="submit"
               disabled={loading || googleLoading}
@@ -288,12 +341,14 @@ export default function RegisterPage() {
             </button>
           </form>
 
+          {/* Divider */}
           <div className="my-6 flex items-center gap-3">
             <div className="h-px flex-1 bg-[#eee5dc]" />
             <span className="text-xs text-[#9a877a]">OR</span>
             <div className="h-px flex-1 bg-[#eee5dc]" />
           </div>
 
+          {/* Google Registration */}
           <button
             type="button"
             onClick={handleGoogleRegister}
@@ -301,9 +356,12 @@ export default function RegisterPage() {
             className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#eee5dc] px-6 py-3.5 text-sm font-semibold text-[#442719] transition hover:bg-[#faf7f2] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className="text-lg font-bold text-blue-600">G</span>
-            {googleLoading ? "Connecting to Google..." : "Continue with Google"}
+            {googleLoading
+              ? "Connecting to Google..."
+              : "Continue with Google"}
           </button>
 
+          {/* Login Link */}
           <p className="mt-7 text-center text-sm text-[#806b5e]">
             Already have an account?{" "}
             <Link

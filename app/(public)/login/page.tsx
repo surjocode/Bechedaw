@@ -3,8 +3,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   LockKeyhole,
@@ -15,6 +15,17 @@ import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Secure redirect path validation
+  const requestedRedirect = searchParams.get("redirect");
+
+  const redirectTo =
+    requestedRedirect &&
+    requestedRedirect.startsWith("/") &&
+    !requestedRedirect.startsWith("//")
+      ? requestedRedirect
+      : "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,21 +33,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
-  const [redirectTo, setRedirectTo] = useState("/dashboard");
-
-  // Get redirect path from URL
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const redirect = params.get("redirect");
-
-    if (
-      redirect &&
-      redirect.startsWith("/") &&
-      !redirect.startsWith("//")
-    ) {
-      setRedirectTo(redirect);
-    }
-  }, []);
 
   // Email and Password Login
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -99,7 +95,7 @@ export default function LoginPage() {
           <div className="flex h-20 w-56 items-center justify-center rounded-xl bg-white px-4">
             <Image
               src="/images/equipment-logo.png"
-              alt="Rentora Logo"
+              alt="BazarLoop Logo"
               width={200}
               height={75}
               className="h-auto max-h-16 w-auto object-contain"
@@ -108,28 +104,33 @@ export default function LoginPage() {
           </div>
 
           <h1 className="mt-8 text-4xl font-bold leading-tight">
-            Welcome Back to Rentora!
+            Welcome Back to BazarLoop!
           </h1>
 
           <p className="mt-5 text-sm leading-7 text-[#e8d9ce]">
-            Login to explore equipment, manage your rentals, and make your
-            next project easier.
+            Login to explore great deals, discover quality products,
+            manage your orders, and enjoy a smarter online marketplace
+            experience.
           </p>
 
           <div className="mt-10 space-y-5">
             <div className="flex items-center gap-3">
               <ShieldCheck className="text-orange-400" size={22} />
-              <span className="text-sm">Secure Account Access</span>
+              <span className="text-sm">
+                Secure Marketplace Experience
+              </span>
             </div>
 
             <div className="flex items-center gap-3">
               <LockKeyhole className="text-orange-400" size={22} />
-              <span className="text-sm">Protected Authentication</span>
+              <span className="text-sm">
+                Protected Account Access
+              </span>
             </div>
           </div>
 
           <p className="mt-16 text-xs text-[#d7c2b3]">
-            Rent Smarter. Do More.
+            Buy Smart. Sell Easy.
           </p>
         </div>
 
@@ -138,7 +139,7 @@ export default function LoginPage() {
           <div className="mb-8 flex justify-center md:hidden">
             <Image
               src="/images/equipment-logo.png"
-              alt="Rentora Logo"
+              alt="BazarLoop Logo"
               width={180}
               height={65}
               className="h-auto max-h-16 w-auto object-contain"
@@ -147,11 +148,11 @@ export default function LoginPage() {
           </div>
 
           <h2 className="text-3xl font-bold text-[#442719]">
-            Login
+            Welcome Back!
           </h2>
 
           <p className="mt-3 text-sm text-[#806b5e]">
-            Enter your account details to continue.
+            Login to your BazarLoop account to continue shopping.
           </p>
 
           {/* Error Message */}
@@ -268,7 +269,9 @@ export default function LoginPage() {
             className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#eee5dc] px-6 py-3.5 text-sm font-semibold text-[#442719] transition hover:bg-[#faf7f2] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className="text-lg font-bold text-blue-600">G</span>
-            {googleLoading ? "Connecting to Google..." : "Continue with Google"}
+            {googleLoading
+              ? "Connecting to Google..."
+              : "Continue with Google"}
           </button>
 
           {/* Register Link */}
